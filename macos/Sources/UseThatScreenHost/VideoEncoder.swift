@@ -26,6 +26,7 @@ public final class VideoEncoder {
     public let width: Int
     public let height: Int
     public private(set) var isHardware = false
+    public private(set) var usesLowLatency = false
     private var session: VTCompressionSession?
     private let onOutput: (Output) -> Void
     private let onDrop: () -> Void
@@ -39,6 +40,7 @@ public final class VideoEncoder {
     ///   - onOutput: called on a VideoToolbox thread, in submission order.
     ///   - onDrop: called when a submitted frame produced no output.
     public init(codec: Codec, width: Int, height: Int, fps: Int, bitrateKbps: Int, link: Link? = nil,
+                profile: StreamProfile = StreamProfile(),
                 onOutput: @escaping (Output) -> Void, onDrop: @escaping () -> Void) throws {
         self.codec = codec
         self.width = width
@@ -55,8 +57,8 @@ public final class VideoEncoder {
         ]
         var status: OSStatus = -1
         var hardwareRequired = false
-        let standard = Self.useStandardRateControl(codec: codec, width: width, height: height, fps: fps, link: link)
-        for spec in attempts.dropFirst(standard ? 1 : 0) {
+        let mode = profile.encoderMode(codec: codec, width: width, height: height, fps: fps, link: link)
+        for spec in attempts.dropFirst(mode.lowLatency ? 0 : 1) {
             var s: VTCompressionSession?
             status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height),
                                                 codecType: codecType, encoderSpecification: spec as CFDictionary,
@@ -65,6 +67,7 @@ public final class VideoEncoder {
             if status == noErr, let s {
                 session = s
                 hardwareRequired = spec[kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder] != nil
+                usesLowLatency = spec[kVTVideoEncoderSpecification_EnableLowLatencyRateControl] != nil
                 Log.debug("encoder spec \(spec.keys.map { $0 as String }) ok")
                 break
             }
@@ -84,7 +87,7 @@ public final class VideoEncoder {
         // Keyframes come on demand (new stream, KEYFRAME_REQ); a periodic one bounds recovery time.
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, fps * 30)
         set(kVTCompressionPropertyKey_AverageBitRate, bitrateKbps * 1000)
-        if !standard {
+        if mode.capped {
             let bytesPerSecond = bitrateKbps * 1000 / 8
             set(kVTCompressionPropertyKey_DataRateLimits, [bytesPerSecond * 3 / 2, 1] as CFArray)
         }
