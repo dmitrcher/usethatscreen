@@ -106,6 +106,8 @@
     <string name="pref_audio">Play computer audio</string>
     <string name="pref_client_cursor">Draw cursor on this device</string>
     <string name="pref_client_cursor_summary">Lower cursor latency when the computer supports it</string>
+    <string name="pref_menu_button">Show floating menu button</string>
+    <string name="pref_menu_button_summary">When hidden, use Back to open the menu. Tap × to hide it or use Back again to leave the stream.</string>
     <string name="pref_stats">Show latency and FPS overlay</string>
     <string name="pref_touch_mode">Default touch mode</string>
     <string name="pref_palm">Palm rejection</string>

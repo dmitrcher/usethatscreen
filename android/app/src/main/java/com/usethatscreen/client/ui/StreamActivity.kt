@@ -138,6 +138,10 @@ class StreamActivity : BaseActivity(), SurfaceHolder.Callback, VideoDecoder.List
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (!menu.showButton && !menu.expanded) {
+                    menu.toggleExpanded()
+                    return
+                }
                 Toast.makeText(this@StreamActivity, R.string.still_connected, Toast.LENGTH_SHORT).show()
                 finish()
             }
@@ -359,6 +363,7 @@ class StreamActivity : BaseActivity(), SurfaceHolder.Callback, VideoDecoder.List
 
     override fun onResume() {
         super.onResume()
+        menu.showButton = settings.showMenuButton
         session?.attachCursor(cursor)
         ui.post(statsTick)
     }

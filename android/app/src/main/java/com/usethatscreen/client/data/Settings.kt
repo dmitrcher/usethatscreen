@@ -36,6 +36,7 @@ class Settings(context: Context) {
     val clientCursor: Boolean get() = prefs.getBoolean(K_CLIENT_CURSOR, true)
     val mirror: Boolean get() = prefs.getBoolean(K_MIRROR, false)
     val palmRejection: Boolean get() = prefs.getBoolean(K_PALM, true)
+    val showMenuButton: Boolean get() = prefs.getBoolean("show_menu_button", true)
     val statsOverlay: Boolean get() = prefs.getBoolean(K_STATS, false)
     val autoStart: Boolean get() = prefs.getBoolean(K_AUTO_START, true)
     val orientation: StreamOrientation get() = StreamOrientation.of(prefs.getString(K_ORIENTATION, "landscape"))

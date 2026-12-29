@@ -106,9 +106,20 @@ class FloatingMenu(context: Context, private val onMoved: (Float, Float) -> Unit
         }
     }
 
-    private fun toggleExpanded() {
+    var showButton = true
+        set(value) {
+            field = value
+            updateVisibility()
+        }
+
+    private fun updateVisibility() {
+        visibility = if (expanded || showButton) View.VISIBLE else View.INVISIBLE
+    }
+
+    fun toggleExpanded() {
         orient()
         expanded = !expanded
+        updateVisibility()
         itemsBox.visibility = if (expanded) View.VISIBLE else View.GONE
         handle.setImageResource(if (expanded) R.drawable.ic_close else R.drawable.ic_menu)
     }

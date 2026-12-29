@@ -43,6 +43,12 @@
             app:iconSpaceReserved="false"
             app:key="stats_overlay"
             app:title="@string/pref_stats" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="show_menu_button"
+            app:summary="@string/pref_menu_button_summary"
+            app:title="@string/pref_menu_button" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/pref_cat_connection" app:iconSpaceReserved="false">
