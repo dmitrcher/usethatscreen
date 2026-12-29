@@ -31,6 +31,7 @@ public enum MessageType {
     public static let notice: UInt8 = 0x17
     public static let clipboard: UInt8 = 0x18
     public static let bye: UInt8 = 0x19
+    public static let visible: UInt8 = 0x1A
     // Video
     public static let videoFrame: UInt8 = 0x20
     public static let frameAck: UInt8 = 0x21
@@ -376,6 +377,16 @@ public struct Bye: Message, Equatable {
     public init(reason: UInt8) { self.reason = reason }
     public init(body: Data) throws { var r = ByteReader(body); reason = try r.u8() }
     public func encode() -> Data { Data([reason]) }
+}
+
+/// Whether the client shows the stream on its screen.
+public struct Visible: Message, Equatable {
+    public static let channel = Channel.control
+    public static let type = MessageType.visible
+    public var visible: Bool
+    public init(_ visible: Bool) { self.visible = visible }
+    public init(body: Data) throws { var r = ByteReader(body); visible = try r.u8() != 0 }
+    public func encode() -> Data { Data([visible ? 1 : 0]) }
 }
 
 // MARK: - Video

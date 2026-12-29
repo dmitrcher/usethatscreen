@@ -172,6 +172,7 @@ new `CONFIG` with a new `stream_id` and starts the new stream with a keyframe.
 | 0x17 | NOTICE      | H→C  | `u16 code`, `str message` (1 software encoder, 2 screen capture permission missing, 3 input permission missing, 4 resolution unsupported, 5 virtual display unavailable, mirroring instead) |
 | 0x18 | CLIPBOARD   | both | `str mime` (`text/plain` in v1), `blob data` |
 | 0x19 | BYE         | both | `u8 reason` (0 user, 1 shutdown, 2 error) |
+| 0x1A | VISIBLE     | C→H  | `u8 visible` (0 the client does not show the stream, e.g. minimised or screen off; 1 it does). The host may remove the extended display while hidden and sends a new CONFIG when it is shown again |
 
 Keepalive: each side sends `PING` every 1 s and answers every `PING` with `PONG`.
 A side that receives no frame of any kind for 5 s sends `BYE(error)` and closes

@@ -153,6 +153,7 @@ class Session(
             }
             send(Proto.CH_CONTROL, Proto.DEVICE_INFO, DeviceCaps.deviceInfo(app, settings).also { Elog.i("send $it") }.encode())
             sendConfigRequest()
+            synchronized(viewers) { sendVisible() }
             scheduler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "usethatscreen-tick") }.apply {
                 scheduleWithFixedDelay(::tick, 1, 1, TimeUnit.SECONDS)
             }
@@ -397,6 +398,17 @@ class Session(
     fun detachVideo(sink: VideoSink) {
         if (videoSink === sink) videoSink = null
     }
+
+    /** Screens showing the stream now; the host may take the display away while there are none. */
+    private val viewers = mutableSetOf<Any>()
+
+    fun setVisible(viewer: Any, visible: Boolean) = synchronized(viewers) {
+        val before = viewers.isNotEmpty()
+        if (visible) viewers += viewer else viewers -= viewer
+        if (viewers.isNotEmpty() != before && connected) sendVisible()
+    }
+
+    private fun sendVisible() = send(Proto.CH_CONTROL, Proto.VISIBLE, Bodies.u8(if (viewers.isEmpty()) 0 else 1))
 
     fun attachCursor(sink: CursorSink?) {
         cursorSink = sink

@@ -44,6 +44,9 @@ The `native-touch` branch adds to the macOS app, installed next to the original 
 - **The cable first**: a paired device moves to USB when plugged in and back to Wi-Fi when unplugged. The menu has separate
   options for connecting by USB, connecting over Wi-Fi (off by default) and switching between them.
 - **Less delay**: the encoder runs at full speed, and the Android app keeps Wi-Fi awake while connected.
+- **Windows come back**: when a device's app is minimised or its screen is off for 3 s, its windows move to the Mac, and return
+  when it shows the stream again. On by default; needs both apps from this fork.
+  Switching between USB and Wi-Fi keeps the display, so windows stay where they are; after a lost connection it is kept for 8 s.
 - **Two devices at once**: works around [a macOS bug](docs/MACOS-DISPLAY-UNIT-BUG.md) that showed one device's desktop on the other.
 - **[Measurements](tools/streambench/README.md)** behind the defaults.
 

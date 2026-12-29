@@ -15,6 +15,8 @@ public struct SessionOptions {
     public var window: SCWindow?
     public var tabletGestures = false
     public var nativeTouch: NativeTouch?
+    /// Takes the extended display away while the client does not show it, so macOS moves its windows to this Mac.
+    public var returnsWindows = true
     public var usbProfile = StreamProfile()
     public var networkProfile = StreamProfile()
     /// The loopback endpoint is a port forwarded through wireless debugging, so the stream runs over Wi-Fi.
@@ -97,6 +99,13 @@ public final class HostSession {
     private var streamInfo: StreamInfo?
     private var noticesSent = Set<UInt16>()
 
+    // A client that is minimised or asleep keeps its session but, after a moment, not its display.
+    private var clientVisible = true
+    private var hideCheck: DispatchWorkItem?
+    /// Connected without a display, until the client shows the stream again.
+    public private(set) var isPaused = false
+    private static let hideDelay = 3.0
+
     // Flow control (PROTOCOL.md 5.2)
     private var streamID: UInt32 = 0
     private var nextFrameID: UInt32 = 0
@@ -125,10 +134,12 @@ public final class HostSession {
         queue.async { self.connect() }
     }
 
-    /// Ends the session with `BYE`.
-    public func stop(reason: ByeReason = .user) {
-        queue.async { self.close(error: nil, bye: reason) }
+    /// Ends the session with `BYE`. When the device is about to connect another way, its display stays for that.
+    public func stop(reason: ByeReason = .user, moving: Bool = false) {
+        queue.async { self.close(error: nil, bye: reason, keepDisplay: moving) }
     }
+
+    private static let keeper = DisplayKeeper<VirtualDisplay>()
 
     /// The path the video takes. Both ends see a port forwarded by adb as USB, even over Wi-Fi.
     private var link: Link? { options.wirelessADB ? .network : result.flatMap { Link(rawValue: $0.link) } }
@@ -140,9 +151,48 @@ public final class HostSession {
             let old = self.profile
             self.options.usbProfile = usb
             self.options.networkProfile = network
-            guard self.profile != old, self.phase == .streaming, let req = self.lastRequest else { return }
+            guard self.profile != old, self.phase == .streaming, !self.isPaused, let req = self.lastRequest else { return }
             self.configure(req)
         }
+    }
+
+    public func setReturnsWindows(_ on: Bool) {
+        queue.async {
+            self.options.returnsWindows = on
+            if on { self.pauseSoonIfHidden() } else { self.resume() }
+        }
+    }
+
+    // MARK: - Hidden clients
+
+    private func pauseSoonIfHidden() {
+        hideCheck?.cancel()
+        guard !clientVisible, options.returnsWindows else { return }
+        // Opening the app again right away, or its settings, must not move windows back and forth.
+        let check = DispatchWorkItem { [weak self] in self?.pause() }
+        hideCheck = check
+        queue.asyncAfter(deadline: .now() + Self.hideDelay, execute: check)
+    }
+
+    private func pause() {
+        guard phase == .streaming, !isPaused, !clientVisible, options.returnsWindows, virtualDisplay != nil else { return }
+        Log.info("client hides the stream; removing its display")
+        isPaused = true
+        streamID &+= 1  // late captures and frames belong to no stream
+        teardownPipeline()
+        latest = nil
+        latestPending = false
+        injector.reset()
+        injector.setTarget(nil)
+        virtualDisplay = nil
+    }
+
+    private func resume() {
+        hideCheck?.cancel()
+        guard isPaused, phase == .streaming, let req = lastRequest else { return }
+        Log.info("client shows the stream; restoring its display")
+        isPaused = false
+        configure(req)
     }
 
     // MARK: - Connection & handshake
@@ -171,7 +221,7 @@ public final class HostSession {
             retryPairing()
             return
         }
-        close(error: error.map { "\($0)" } ?? "connection closed", bye: nil)
+        close(error: error.map { "\($0)" } ?? "connection closed", bye: nil, keepDisplay: true)
     }
 
     /// The client did not know our pairing (AUTH_FAIL unknown_host): forget it and reconnect for mode 1.
@@ -306,7 +356,10 @@ public final class HostSession {
                 let req = try ConfigReq(body: frame.body)
                 Log.info("CONFIG_REQ \(req.width)x\(req.height)@\(req.refreshHz) codec=\(req.codec) kbps=\(req.bitrateKbps) q=\(req.quality) flags=0x\(String(req.flags, radix: 16))")
                 stepTimer?.cancel()
-                configure(req)
+                if isPaused { lastRequest = req } else { configure(req) }
+            case MessageType.visible:
+                clientVisible = try Visible(body: frame.body).visible
+                if clientVisible { resume() } else { pauseSoonIfHidden() }
             case MessageType.ping:
                 let ping = try Ping(body: frame.body)
                 connection?.send(Pong(seq: ping.seq, echoedTimeUs: ping.senderTimeUs))
@@ -343,7 +396,7 @@ public final class HostSession {
         t.setEventHandler { [weak self] in
             guard let self, let conn = self.connection else { return }
             if CACurrentMediaTime() - self.lastReceive > 5 {
-                self.close(error: "no data from client for 5 s", bye: .error)
+                self.close(error: "no data from client for 5 s", bye: .error, keepDisplay: true)
                 return
             }
             conn.send(Ping(seq: self.pingSeq, senderTimeUs: Self.nowUs))
@@ -612,6 +665,10 @@ public final class HostSession {
 
     private func ensureVirtualDisplay(info: DeviceInfo, width: Int, height: Int, identity: Int) -> VirtualDisplay? {
         let edge = max(width, height)
+        if virtualDisplay == nil, identity == 0, let id = result?.deviceID, let kept = Self.keeper.take(id) {
+            Log.info("taking over display \(kept.displayID)")
+            virtualDisplay = kept
+        }
         if let vd = virtualDisplay, edge <= vd.maxPixels { return vd }
         virtualDisplay = nil
         // Physical size from the client's density, in the stream's orientation.
@@ -760,10 +817,11 @@ public final class HostSession {
 
     // MARK: - Close
 
-    private func close(error: String?, bye: ByeReason?, drain: Bool = false) {
+    private func close(error: String?, bye: ByeReason?, drain: Bool = false, keepDisplay: Bool = false) {
         guard phase != .closed else { return }
         phase = .closed
         stepTimer?.cancel()
+        hideCheck?.cancel()
         keepaliveTimer?.cancel()
         keepaliveTimer = nil
         teardownPipeline()
@@ -771,6 +829,7 @@ public final class HostSession {
         clipboard = nil
         injector.reset()
         injector.setTarget(nil)
+        if keepDisplay, let virtualDisplay, let id = result?.deviceID { Self.keeper.keep(virtualDisplay, for: id) }
         virtualDisplay = nil
         if let conn = connection {
             conn.onClose = nil

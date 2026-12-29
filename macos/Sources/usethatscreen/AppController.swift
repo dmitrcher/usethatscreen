@@ -61,6 +61,11 @@ final class AppController: NSObject, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "followCable") }
     }
 
+    private var returnsWindows: Bool {
+        get { UserDefaults.standard.object(forKey: "returnsWindows") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "returnsWindows") }
+    }
+
     private var links = LinkPolicy()
     /// Cables already asked for their addresses since they were plugged in.
     private var identified = Set<String>()
@@ -215,7 +220,7 @@ final class AppController: NSObject, NSMenuDelegate {
                     Log.info("leaving wireless debugging: the device is attached by cable or gone")
                     self.sessions[key]?.stoppedByApp = true
                     if let id = a.deviceID { self.links.dropped(id, wasStreaming: a.wasStreaming, now: CACurrentMediaTime()) }
-                    a.session.stop()
+                    a.session.stop(moving: true)
                 }
                 self.autoConnect()
             }
@@ -280,7 +285,7 @@ final class AppController: NSObject, NSMenuDelegate {
         for (key, a) in sessions where !key.hasPrefix("usb:") && a.deviceID == id && a.wasStreaming && a.next == nil {
             Log.info("moving from Wi-Fi to the cable")
             sessions[key]?.next = { [weak self] in self?.connectUSB(d) }
-            a.session.stop()
+            a.session.stop(moving: true)
         }
     }
 
@@ -306,7 +311,7 @@ final class AppController: NSObject, NSMenuDelegate {
         links.resume(id)
         guard let key = sessions.first(where: { $0.value.deviceID == id })?.key else { return connect() }
         sessions[key]?.next = connect
-        sessions[key]?.session.stop()
+        sessions[key]?.session.stop(moving: true)
     }
 
     private func disconnect(_ key: String) {
@@ -358,6 +363,7 @@ final class AppController: NSObject, NSMenuDelegate {
         var options = SessionOptions(window: sharedWindow)
         options.tabletGestures = tabletGestures
         options.nativeTouch = nativeTouch
+        options.returnsWindows = returnsWindows
         options.usbProfile = profile("usb")
         options.networkProfile = profile("wifi")
         options.wirelessADB = path == Self.wirelessPath
@@ -458,7 +464,7 @@ final class AppController: NSObject, NSMenuDelegate {
         if !sessions.isEmpty {
             menu.addItem(header("Connected"))
             for (key, a) in sessions.sorted(by: { $0.key < $1.key }) {
-                let item = NSMenuItem(title: "\(a.title) — \(describe(a.state)), \(a.path)", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(title: "\(a.title) — \(a.session.isPaused ? "not on its screen" : describe(a.state)), \(a.path)", action: nil, keyEquivalent: "")
                 let sub = NSMenu()
                 sub.addItem(action("Disconnect") { [weak self] in self?.disconnect(key) })
                 item.submenu = sub
@@ -530,6 +536,13 @@ final class AppController: NSObject, NSMenuDelegate {
         follow.state = followCable ? .on : .off
         follow.isEnabled = sharedWindow == nil
         menu.addItem(follow)
+        let windows = action("Return Windows to This Mac When a Device Hides Them") { [weak self] in
+            guard let self else { return }
+            self.returnsWindows.toggle()
+            for a in self.sessions.values { a.session.setReturnsWindows(self.returnsWindows) }
+        }
+        windows.state = returnsWindows ? .on : .off
+        menu.addItem(windows)
         let gestures = action("Tablet Gestures for New Connections") { [weak self] in self?.tabletGestures.toggle() }
         gestures.state = tabletGestures ? .on : .off
         menu.addItem(gestures)

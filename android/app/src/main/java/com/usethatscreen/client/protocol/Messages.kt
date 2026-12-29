@@ -33,6 +33,7 @@ object Proto {
     const val NOTICE = 0x17
     const val CLIPBOARD = 0x18
     const val BYE = 0x19
+    const val VISIBLE = 0x1A
 
     const val VIDEO_FRAME = 0x20
     const val FRAME_ACK = 0x21

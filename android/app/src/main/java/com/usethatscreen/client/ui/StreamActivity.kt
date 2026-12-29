@@ -365,6 +365,16 @@ class StreamActivity : BaseActivity(), SurfaceHolder.Callback, VideoDecoder.List
         status.config?.let { applyConfig(it) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        session?.setVisible(this, true)
+    }
+
+    override fun onStop() {
+        session?.setVisible(this, false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         menu.showButton = settings.showMenuButton
