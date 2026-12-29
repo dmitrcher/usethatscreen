@@ -6,6 +6,16 @@ on an Android 7.1+ phone or tablet, and download the host for your computer from
 Install a matching release on both devices. Open the Android app and leave it on screen while
 connecting.
 
+## Android stream controls
+
+To clear the desktop, turn off **Settings → Show floating menu button**. Use Android Back to
+open the hidden menu and tap **×** to hide it. Back with the menu open returns to the app
+without disconnecting. The button is visible by default.
+
+For portrait streams, Android tries the requested size if the hardware decoder supports it
+in landscape. If decoder startup fails or the first keyframe produces no picture within
+three seconds, the app retries using the declared limits for that codec for the session.
+
 ## High refresh rates
 
 On Android 11 and later, the app requests the negotiated stream rate on the video surface.
