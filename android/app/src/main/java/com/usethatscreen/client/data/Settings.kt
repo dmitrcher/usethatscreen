@@ -39,6 +39,7 @@ class Settings(context: Context) {
     val showMenuButton: Boolean get() = prefs.getBoolean("show_menu_button", true)
     val statsOverlay: Boolean get() = prefs.getBoolean(K_STATS, false)
     val autoStart: Boolean get() = prefs.getBoolean(K_AUTO_START, true)
+    val wifiAwake: Boolean get() = prefs.getBoolean(K_WIFI_AWAKE, true)
     val orientation: StreamOrientation get() = StreamOrientation.of(prefs.getString(K_ORIENTATION, "landscape"))
 
     var touchMode: TouchMode
@@ -65,6 +66,7 @@ class Settings(context: Context) {
         const val K_PALM = "palm_rejection"
         const val K_STATS = "stats_overlay"
         const val K_AUTO_START = "auto_start"
+        const val K_WIFI_AWAKE = "wifi_awake"
         const val K_ORIENTATION = "orientation"
         private const val K_MENU_X = "menu_x"
         private const val K_MENU_Y = "menu_y"
