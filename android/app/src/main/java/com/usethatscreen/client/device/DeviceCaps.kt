@@ -33,6 +33,21 @@ data class DecoderChoice(
     private val caps: MediaCodecInfo.VideoCapabilities?,
 ) {
     fun supports(w: Int, h: Int): Boolean = caps?.isSizeSupported(w, h) ?: (w <= maxW && h <= maxH)
+
+    fun canTryPortrait(w: Int, h: Int) = hardware && w < h && !supports(w, h) && supports(h, w)
+
+    fun streamSize(width: Int, height: Int, tryPortrait: Boolean): Pair<Int, Int> {
+        // Some hardware reports its long edge as a width limit even when it can decode rotated frames.
+        if (tryPortrait && canTryPortrait(width, height)) return width to height
+        var w = width
+        var h = height
+        repeat(20) {
+            if (supports(w, h)) return w to h
+            w = (w * 0.9f).roundToInt() and 1.inv()
+            h = (h * 0.9f).roundToInt() and 1.inv()
+        }
+        return w to h
+    }
 }
 
 /** Everything DEVICE_INFO and CONFIG_REQ need to know about this device. */
@@ -181,19 +196,12 @@ object DeviceCaps {
         return listOf(30, 60, 90, 120).filter { it <= maxOf(max, 30) }
     }
 
-    fun configRequest(context: Context, settings: Settings): ConfigReq {
+    fun configRequest(context: Context, settings: Settings, rejectedPortrait: Set<Int>): ConfigReq {
         val codec = preferredCodec(settings)
         val (sw, sh) = streamScreenSize(context, settings.orientation)
-        var w = (sw * settings.scale).roundToInt() and 1.inv()
-        var h = (sh * settings.scale).roundToInt() and 1.inv()
-        val dec = decoders()[codec]
-        if (dec != null) {
-            var guard = 0
-            while (!dec.supports(w, h) && guard++ < 20) {
-                w = (w * 0.9f).roundToInt() and 1.inv()
-                h = (h * 0.9f).roundToInt() and 1.inv()
-            }
-        }
+        val width = (sw * settings.scale).roundToInt() and 1.inv()
+        val height = (sh * settings.scale).roundToInt() and 1.inv()
+        val (w, h) = decoders()[codec]?.streamSize(width, height, codec !in rejectedPortrait) ?: (width to height)
         val hz = settings.refreshHz.coerceAtMost(maxOf(maxRefresh(context).roundToInt(), 30))
         var flags = 0
         if (settings.hidpi) flags = flags or Proto.FLAG_HIDPI

@@ -345,6 +345,10 @@ class StreamActivity : BaseActivity(), SurfaceHolder.Callback, VideoDecoder.List
         session?.requestKeyframe()
     }
 
+    override fun onDecoderFailed(source: VideoDecoder, config: StreamConfig) {
+        ui.post { if (source === decoder) session?.retryPortrait(config) }
+    }
+
     override fun onDecoderStarted(name: String, config: StreamConfig) {
         ui.post { applyConfig(config) }
     }

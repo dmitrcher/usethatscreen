@@ -337,8 +337,18 @@ class Session(
         if (connected && config?.viewOnly != true) send(Proto.CH_INPUT, type, body)
     }
 
-    fun sendConfigRequest() {
-        val req = DeviceCaps.configRequest(app, settings)
+    private val rejectedPortrait = mutableSetOf<Int>()
+
+    fun retryPortrait(cfg: StreamConfig) {
+        if (!connected || config?.streamId != cfg.streamId) return
+        val req = lastRequest ?: return
+        val dec = DeviceCaps.decoders()[req.codec] ?: return
+        if (!dec.canTryPortrait(req.width, req.height) || !rejectedPortrait.add(req.codec)) return
+        Elog.w("retrying portrait with declared decoder limits")
+        refreshConfigRequest()
+    }
+
+    private fun sendConfigRequest(req: ConfigReq = DeviceCaps.configRequest(app, settings, rejectedPortrait)) {
         lastRequest = req
         Elog.i("send $req")
         send(Proto.CH_CONTROL, Proto.CONFIG_REQ, req.encode())
@@ -346,8 +356,8 @@ class Session(
 
     /** Re-sends CONFIG_REQ only when the requested stream would change (rotation, settings). */
     fun refreshConfigRequest() {
-        val req = DeviceCaps.configRequest(app, settings)
-        if (req != lastRequest) sendConfigRequest()
+        val req = DeviceCaps.configRequest(app, settings, rejectedPortrait)
+        if (req != lastRequest) sendConfigRequest(req)
     }
 
     fun requestKeyframe() = send(Proto.CH_CONTROL, Proto.KEYFRAME_REQ)

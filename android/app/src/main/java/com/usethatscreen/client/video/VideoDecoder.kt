@@ -26,6 +26,7 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
     interface Listener {
         fun onAck(streamId: Long, frameId: Long, decodeUs: Long, rendered: Boolean, hostPtsUs: Long)
         fun onKeyframeNeeded()
+        fun onDecoderFailed(source: VideoDecoder, config: StreamConfig)
         fun onDecoderStarted(name: String, config: StreamConfig)
     }
 
@@ -46,6 +47,8 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
     private var lastKeyframeRequestMs = 0L
     private var released = false
     private var ackOnQueue = false
+    private val firstOutputTimeout = Runnable { config?.let { listener.onDecoderFailed(this, it) } }
+    private var awaitingPortrait = false
     private val stallCheck = Runnable { checkStall() }
 
     @Volatile var decoderName = ""
@@ -92,6 +95,7 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
                 return
             }
             needKeyframe = false
+            if (awaitingPortrait) handler.postDelayed(firstOutputTimeout, 3000)
         }
         pending.addLast(p)
         feed()
@@ -156,6 +160,10 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
                 // so any burst leaves frames queued for good (measured: 44 ms instead of 7 ms per frame).
                 if (render) {
                     c.releaseOutputBuffer(index, System.nanoTime())
+                    if (awaitingPortrait) {
+                        awaitingPortrait = false
+                        handler.removeCallbacks(firstOutputTimeout)
+                    }
                     attempts?.markOutput()
                 } else {
                     c.releaseOutputBuffer(index, false)
@@ -189,6 +197,7 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
     private fun start(cfg: StreamConfig) {
         stopCodec()
         config = cfg
+        awaitingPortrait = DeviceCaps.decoders()[cfg.codec]?.canTryPortrait(cfg.width, cfg.height) == true
         ackOnQueue = false
         val mime = DeviceCaps.mimeOf(cfg.codec)
         while (true) {
@@ -212,6 +221,7 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
                 try { c?.release() } catch (_: Exception) {}
             }
         }
+        listener.onDecoderFailed(this, cfg)
         Elog.e("no decoder could be started for $mime ${cfg.width}x${cfg.height}")
     }
 
@@ -261,6 +271,7 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
     private fun drop(f: VideoFrame) = listener.onAck(f.streamId, f.frameId, 0, false, f.ptsUs)
 
     private fun stopCodec() {
+        handler.removeCallbacks(firstOutputTimeout)
         val c = codec
         codec = null
         handler.removeCallbacks(stallCheck)
