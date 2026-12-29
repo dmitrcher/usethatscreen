@@ -14,6 +14,7 @@ public struct SessionOptions {
     public var clipboard = true
     public var window: SCWindow?
     public var tabletGestures = false
+    public var nativeTouch: NativeTouch?
 
     public init(autoConfirmSAS: Bool = false, clipboard: Bool = true, window: SCWindow? = nil) {
         self.autoConfirmSAS = autoConfirmSAS
@@ -497,6 +498,12 @@ public final class HostSession {
         }
         if !viewOnly {
             var target = InputInjector.Target(displayID: displayID, streamWidth: w, streamHeight: h)
+            target.nativeTouch = options.nativeTouch
+            if let cursor {
+                target.setPointerHidden = { [weak cursor] in cursor?.setTouchHidden($0) }
+            } else {
+                target.setPointerHidden = { [weak cap] in cap?.setTouchCursorHidden($0) }
+            }
             if options.tabletGestures {
                 if let cursor {
                     target.setTouchCursorHidden = { [weak cursor] in cursor?.setTouchHidden($0) }

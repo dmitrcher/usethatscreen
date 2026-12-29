@@ -13,6 +13,9 @@ public final class InputInjector {
         public var streamWidth: Int
         public var streamHeight: Int
         var setTouchCursorHidden: ((Bool) -> Void)?
+        var nativeTouch: NativeTouch?
+        /// Hides the pointer on the tablet from a touch until the user's own mouse moves.
+        var setPointerHidden: ((Bool) -> Void)?
     }
 
     private let queue = DispatchQueue(label: "usethatscreen.input", qos: .userInteractive)
@@ -20,6 +23,9 @@ public final class InputInjector {
     private var target: Target?
     private var tabletGestures = TabletGestures()
     private var touchCursorHidden = false
+    private var router = TouchRouter()
+    private var nativeContacts: [TouchContact] = []
+    private var pointerHidden = false
 
     // Mouse / button state
     private var location = CGPoint.zero
@@ -46,12 +52,28 @@ public final class InputInjector {
     private var penTool: UInt8 = 0
     private static let penDeviceID: Int64 = 0x45_4B
 
-    public init() {}
+    public init() {
+        PointerWatch.shared.start()
+        PointerWatch.shared.onMove(self) { [weak self] in
+            guard let self else { return }
+            self.queue.async { self.setPointerHidden(false) }
+        }
+    }
+
+    deinit { PointerWatch.shared.onMove(self, nil) }
+
+    private func setPointerHidden(_ hidden: Bool) {
+        guard hidden != pointerHidden else { return }
+        pointerHidden = hidden
+        target?.setPointerHidden?(hidden)
+    }
 
     public func setTarget(_ t: Target?) {
         queue.async {
+            self.cancelNativeTouch()
             self.endTabletGestures()
             self.target = t
+            self.pointerHidden = false
         }
     }
 
@@ -69,6 +91,7 @@ public final class InputInjector {
             self.penDown = false
             self.pendingTimer?.cancel()
             self.touchMode = .idle
+            self.cancelNativeTouch()
         }
     }
 
@@ -181,6 +204,7 @@ public final class InputInjector {
     // MARK: - MOUSE
 
     private func onMouse(_ m: Mouse) {
+        setPointerHidden(false)
         guard m.button <= 4, let button = CGMouseButton(rawValue: UInt32(m.button)) else { return }
         let p = point(nx: m.x, ny: m.y)
         switch m.action {
@@ -217,8 +241,37 @@ public final class InputInjector {
         }
     }
 
+    /// Takes any finger still down off the native touch screen.
+    private func cancelNativeTouch() {
+        router.reset()
+        guard let t = target, let native = t.nativeTouch else { return }
+        if !nativeContacts.isEmpty {
+            native.send(nativeContacts.map { var c = $0; c.action = 3; return c }, to: t.displayID)
+        }
+        nativeContacts = []
+        native.resetSlots()
+    }
+
     private func onTouch(_ t: Touch) {
         let active = t.contacts.filter { $0.action == 0 || $0.action == 1 }
+        setPointerHidden(true)
+        if let target, let native = target.nativeTouch {
+            let route = router.route(anyDown: !active.isEmpty, canStart: { native.canStart(on: target.displayID) },
+                                     isAlive: { native.isAlive(on: target.displayID) })
+            if router.startsGesture { Log.info("touch \(route): \(native.pointerAges)") }
+            switch route {
+            case .native:
+                native.send(t.contacts, to: target.displayID)
+                nativeContacts = active
+                if active.isEmpty { native.resetSlots() }
+                return
+            case .discard:
+                nativeContacts = []
+                if active.isEmpty { native.resetSlots() }
+                return
+            case .simulated: break
+            }
+        }
         let cancelled = t.contacts.contains { $0.action == 3 }
         if target?.setTouchCursorHidden != nil {
             setTouchCursorHidden(!cancelled && !active.isEmpty)
@@ -372,6 +425,7 @@ public final class InputInjector {
     // MARK: - PEN
 
     private func onPen(_ pen: Pen) {
+        setPointerHidden(false)
         for s in pen.samples { onPenSample(s) }
     }
 

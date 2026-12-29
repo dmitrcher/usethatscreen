@@ -46,6 +46,49 @@ final class AppController: NSObject, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "tabletGestures") }
     }
 
+    /// Kept across streams, so a rotation or a short reconnect does not ask for permission again.
+    private let nativeTouch = NativeTouch()
+    private var nativeTouchRelease: Timer?
+
+    private var nativeTouchEnabled: Bool {
+        get { NativeTouch.isSupported && UserDefaults.standard.object(forKey: "nativeTouch") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "nativeTouch") }
+    }
+
+    private var isStreaming: Bool {
+        sessions.values.contains { if case .streaming(let i) = $0.state { return !i.viewOnly } else { return false } }
+    }
+
+    /// Connects while something streams, and lets go a minute after the last stream, because the
+    /// connection keeps the Mac awake. A refused request is not repeated until asked for.
+    private func updateNativeTouch() {
+        guard nativeTouchEnabled else {
+            nativeTouchRelease?.invalidate()
+            nativeTouchRelease = nil
+            if nativeTouch.state != .off { nativeTouch.disconnect() }
+            return
+        }
+        if isStreaming {
+            nativeTouchRelease?.invalidate()
+            nativeTouchRelease = nil
+            if nativeTouch.state == .off { nativeTouch.connect() }
+        } else if nativeTouch.state != .off, nativeTouchRelease == nil {
+            nativeTouchRelease = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
+                self?.nativeTouchRelease = nil
+                self?.nativeTouch.disconnect()
+            }
+        }
+    }
+
+    private func describeNativeTouch() -> String {
+        switch nativeTouch.state {
+        case .off: return "Native touch: starts with the stream"
+        case .connecting: return "Native touch: allow the request on this Mac"
+        case .ready: return "Native touch: on"
+        case .failed(let why): return "Native touch: off, \(why)"
+        }
+    }
+
     func start() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         refreshIcon()
@@ -145,6 +188,7 @@ final class AppController: NSObject, NSMenuDelegate {
         guard sessions[key] == nil else { return }
         var options = SessionOptions(window: sharedWindow)
         options.tabletGestures = tabletGestures
+        options.nativeTouch = nativeTouch
         let s = HostSession(endpoint: endpoint, store: store, options: options)
         sessions[key] = Active(session: s, title: title, state: .connecting, cleanup: cleanup)
         s.onStateChange = { [weak self] state in self?.update(key: key, session: s, state: state) }
@@ -170,6 +214,7 @@ final class AppController: NSObject, NSMenuDelegate {
             }
         }
         refreshIcon()
+        updateNativeTouch()
     }
 
     private func confirm(key: String, code: String, reply: @escaping (Bool) -> Void) {
@@ -213,7 +258,6 @@ final class AppController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-
         if !sessions.isEmpty {
             menu.addItem(header("Connected"))
             for (key, a) in sessions.sorted(by: { $0.key < $1.key }) {
@@ -274,6 +318,21 @@ final class AppController: NSObject, NSMenuDelegate {
         let gestures = action("Tablet Gestures for New Connections") { [weak self] in self?.tabletGestures.toggle() }
         gestures.state = tabletGestures ? .on : .off
         menu.addItem(gestures)
+        if NativeTouch.isSupported {
+            menu.addItem(.separator())
+            let native = action("Native Touch") { [weak self] in
+                self?.nativeTouchEnabled.toggle()
+                self?.updateNativeTouch()
+            }
+            native.state = nativeTouchEnabled ? .on : .off
+            menu.addItem(native)
+            if nativeTouchEnabled {
+                menu.addItem(disabled(describeNativeTouch()))
+                if case .failed = nativeTouch.state, isStreaming {
+                    menu.addItem(action("Ask Again for Native Touch") { [weak self] in self?.nativeTouch.connect() })
+                }
+            }
+        }
 
         if !CGPreflightScreenCaptureAccess() || !AXIsProcessTrusted() {
             menu.addItem(.separator())
@@ -389,6 +448,7 @@ final class AppController: NSObject, NSMenuDelegate {
     private func quit() {
         let active = sessions.values.map(\.session)
         active.forEach { $0.stop(reason: .shutdown) }
+        nativeTouch.disconnect()
         DispatchQueue.main.asyncAfter(deadline: .now() + (active.isEmpty ? 0 : 0.5)) { NSApp.terminate(nil) }
     }
 
