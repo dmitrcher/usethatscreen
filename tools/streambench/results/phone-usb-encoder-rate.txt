@@ -1,0 +1,44 @@
+## x1 standard 60 3 NO true | source fps 62.4 on Use That Screen motorola edge 70 max
+METER fps=51.5 captured=52.0 latency p50=19.2 p95=30.0 p99=30.8 encode p50=11.6 p95=21.7 gap p99=48.2 max=75.4 mbps=33.5 maxKB=753
+METER fps=49.2 captured=49.2 latency p50=28.7 p95=31.1 p99=33.0 encode p50=21.2 p95=22.2 gap p99=50.5 max=50.5 mbps=28.4 maxKB=123
+METER fps=44.3 captured=44.3 latency p50=29.0 p95=31.5 p99=57.6 encode p50=21.4 p95=22.4 gap p99=74.3 max=74.3 mbps=30.0 maxKB=691
+## x2 standard 60 3 YES true | source fps 62.4 on Use That Screen motorola edge 70 max
+METER fps=56.5 captured=56.5 latency p50=15.1 p95=17.9 p99=30.8 encode p50=7.8 p95=8.5 gap p99=22.6 max=80.0 mbps=34.6 maxKB=839
+METER fps=57.6 captured=57.6 latency p50=15.1 p95=16.6 p99=17.4 encode p50=7.8 p95=8.3 gap p99=21.2 max=24.3 mbps=32.3 maxKB=117
+METER fps=56.4 captured=56.4 latency p50=20.7 p95=22.6 p99=31.8 encode p50=13.4 p95=14.3 gap p99=43.7 max=46.7 mbps=35.0 maxKB=690
+## x1 standard 120 3 NO true | source fps 124.6 on Use That Screen motorola edge 70 max
+METER fps=97.3 captured=96.8 latency p50=14.9 p95=21.1 p99=38.8 encode p50=7.8 p95=9.6 gap p99=27.3 max=82.9 mbps=57.7 maxKB=824
+METER fps=93.2 captured=94.7 latency p50=20.8 p95=22.9 p99=47.0 encode p50=13.6 p95=14.5 gap p99=27.5 max=44.8 mbps=56.9 maxKB=731
+METER fps=88.7 captured=90.7 latency p50=20.8 p95=23.6 p99=50.8 encode p50=13.6 p95=14.5 gap p99=27.8 max=70.7 mbps=55.1 maxKB=738
+## x2 standard 120 3 YES true | source fps 124.6 on Use That Screen motorola edge 70 max
+METER fps=103.5 captured=104.0 latency p50=14.8 p95=16.6 p99=19.6 encode p50=7.7 p95=8.3 gap p99=20.7 max=83.2 mbps=61.1 maxKB=870
+METER fps=108.6 captured=109.1 latency p50=14.7 p95=16.8 p99=33.1 encode p50=7.8 p95=8.5 gap p99=13.1 max=42.3 mbps=64.1 maxKB=683
+METER fps=107.6 captured=109.1 latency p50=16.2 p95=19.3 p99=33.6 encode p50=9.4 p95=10.4 gap p99=14.1 max=38.5 mbps=64.5 maxKB=685
+## x2 standardCapped 120 3 YES true | source fps 124.4 on Use That Screen motorola edge 70 max
+METER fps=96.3 captured=92.3 latency p50=14.5 p95=16.1 p99=37.0 encode p50=7.5 p95=8.1 gap p99=86.8 max=104.9 mbps=54.6 maxKB=826
+METER fps=109.0 captured=109.5 latency p50=14.5 p95=16.4 p99=29.7 encode p50=7.6 p95=8.2 gap p99=12.6 max=38.5 mbps=61.9 maxKB=669
+METER fps=106.3 captured=107.3 latency p50=15.7 p95=19.5 p99=31.1 encode p50=9.2 p95=11.3 gap p99=19.5 max=41.4 mbps=61.3 maxKB=687
+## x1 standardCapped 120 3 NO true | source fps 124.4 on Use That Screen motorola edge 70 max
+METER fps=95.3 captured=101.8 latency p50=17.0 p95=37.2 p99=38.7 encode p50=9.3 p95=28.9 gap p99=27.8 max=109.9 mbps=55.0 maxKB=746
+METER fps=80.8 captured=107.8 latency p50=36.7 p95=39.3 p99=55.0 encode p50=29.1 p95=30.5 gap p99=20.4 max=40.8 mbps=48.9 maxKB=662
+METER fps=81.0 captured=107.0 latency p50=36.7 p95=39.6 p99=56.1 encode p50=29.1 p95=30.7 gap p99=18.6 max=42.6 mbps=48.7 maxKB=681
+## x2 standard 120 3 YES true | source fps 124.4 on Use That Screen motorola edge 70 max
+METER fps=101.8 captured=102.8 latency p50=16.9 p95=19.5 p99=20.3 encode p50=9.4 p95=10.5 gap p99=21.6 max=82.8 mbps=60.5 maxKB=831
+METER fps=106.8 captured=107.8 latency p50=17.0 p95=19.4 p99=36.6 encode p50=9.4 p95=10.5 gap p99=16.9 max=48.1 mbps=63.0 maxKB=749
+METER fps=105.7 captured=106.7 latency p50=18.2 p95=20.0 p99=35.4 encode p50=10.6 p95=11.4 gap p99=19.5 max=40.4 mbps=63.2 maxKB=736
+## x1 standard 120 3 NO true | source fps 124.6 on Use That Screen motorola edge 70 max
+METER fps=100.6 captured=102.1 latency p50=17.5 p95=23.3 p99=30.3 encode p50=9.5 p95=15.1 gap p99=18.8 max=119.0 mbps=59.9 maxKB=843
+METER fps=106.6 captured=108.1 latency p50=22.2 p95=24.1 p99=39.9 encode p50=14.7 p95=15.7 gap p99=17.9 max=42.0 mbps=62.7 maxKB=667
+METER fps=106.0 captured=107.5 latency p50=22.1 p95=24.6 p99=44.4 encode p50=14.7 p95=15.7 gap p99=20.4 max=44.9 mbps=64.0 maxKB=738
+## x2 standard 60 3 YES true | source fps 62.6 on Use That Screen motorola edge 70 max
+METER fps=51.7 captured=51.2 latency p50=15.4 p95=17.4 p99=19.9 encode p50=7.8 p95=8.6 gap p99=49.7 max=83.0 mbps=32.9 maxKB=843
+METER fps=52.7 captured=52.7 latency p50=15.3 p95=16.7 p99=17.9 encode p50=7.8 p95=8.2 gap p99=45.5 max=47.6 mbps=30.0 maxKB=121
+METER fps=45.2 captured=45.7 latency p50=18.2 p95=22.9 p99=44.5 encode p50=8.6 p95=14.1 gap p99=76.6 max=76.6 mbps=30.0 maxKB=745
+## x1 standard 60 3 NO true | source fps 62.4 on Use That Screen motorola edge 70 max
+METER fps=55.1 captured=55.6 latency p50=19.8 p95=29.8 p99=31.5 encode p50=11.7 p95=21.8 gap p99=26.9 max=111.5 mbps=35.4 maxKB=759
+METER fps=56.9 captured=56.9 latency p50=29.1 p95=31.3 p99=32.7 encode p50=21.6 p95=22.9 gap p99=22.3 max=44.4 mbps=32.4 maxKB=114
+METER fps=57.5 captured=57.5 latency p50=29.9 p95=32.3 p99=46.5 encode p50=22.1 p95=23.1 gap p99=28.7 max=51.6 mbps=36.3 maxKB=734
+## uncapped lowLatencyUncapped 120 3 NO true | source fps 124.6 on Use That Screen motorola edge 70 max
+METER fps=73.6 captured=106.0 latency p50=39.2 p95=40.8 p99=45.3 encode p50=13.1 p95=25.3 gap p99=25.3 max=33.4 mbps=6.0 maxKB=33
+METER fps=76.4 captured=104.8 latency p50=39.2 p95=40.8 p99=44.8 encode p50=13.1 p95=25.9 gap p99=39.5 max=40.5 mbps=7.1 maxKB=241
+METER fps=76.4 captured=105.9 latency p50=39.2 p95=41.5 p99=45.5 encode p50=13.1 p95=25.4 gap p99=16.9 max=18.5 mbps=7.1 maxKB=241

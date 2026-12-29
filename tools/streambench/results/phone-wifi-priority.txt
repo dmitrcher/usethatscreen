@@ -1,0 +1,17 @@
+## prioNO standardCapped 120 3 NO true | source fps 124.9 on Use That Screen motorola edge 70 max
+METER fps=95.5 captured=107.0 latency p50=23.9 p95=49.9 p99=93.5 encode p50=7.6 p95=10.5 gap p99=43.7 max=70.6 mbps=55.8 maxKB=825
+METER fps=64.7 captured=103.0 latency p50=39.9 p95=75.0 p99=91.0 encode p50=14.5 p95=22.8 gap p99=61.5 max=76.5 mbps=40.9 maxKB=678
+METER fps=49.9 captured=59.9 latency p50=35.7 p95=112.5 p99=191.7 encode p50=13.6 p95=20.3 gap p99=171.7 max=171.7 mbps=37.4 maxKB=661
+## prioYES standardCapped 120 3 NO true | source fps 124.8 on Use That Screen motorola edge 70 max
+METER fps=95.3 captured=107.3 latency p50=22.4 p95=41.4 p99=103.2 encode p50=7.5 p95=8.7 gap p99=66.4 max=104.8 mbps=55.4 maxKB=827
+METER fps=75.8 captured=108.2 latency p50=36.4 p95=56.6 p99=86.9 encode p50=19.0 p95=24.4 gap p99=46.5 max=47.8 mbps=45.5 maxKB=677
+METER fps=73.5 captured=108.9 latency p50=36.8 p95=61.1 p99=111.4 encode p50=20.5 p95=24.9 gap p99=63.6 max=99.4 mbps=44.7 maxKB=652
+METER fps=55.8 captured=110.0 latency p50=39.5 p95=124.7 p99=135.0 encode p50=17.2 p95=28.0 gap p99=126.3 max=126.5 mbps=45.9 maxKB=671
+## prioNO standardCapped 120 3 NO true | source fps 124.4 on Use That Screen motorola edge 70 max
+METER fps=88.2 captured=105.6 latency p50=25.4 p95=51.5 p99=66.4 encode p50=7.6 p95=11.2 gap p99=53.2 max=107.0 mbps=52.3 maxKB=831
+METER fps=72.8 captured=108.7 latency p50=36.7 p95=70.4 p99=87.4 encode p50=17.9 p95=24.9 gap p99=66.0 max=70.0 mbps=44.7 maxKB=652
+METER fps=74.9 captured=101.9 latency p50=34.6 p95=61.1 p99=88.9 encode p50=21.4 p95=24.9 gap p99=53.1 max=77.1 mbps=46.2 maxKB=646
+## prioYES standardCapped 120 3 NO true | source fps 124.5 on Use That Screen motorola edge 70 max
+METER fps=49.9 captured=104.4 latency p50=29.6 p95=161.2 p99=172.1 encode p50=7.7 p95=12.3 gap p99=169.8 max=169.8 mbps=41.6 maxKB=825
+METER fps=57.9 captured=107.8 latency p50=34.4 p95=138.0 p99=150.0 encode p50=8.1 p95=23.0 gap p99=90.0 max=144.6 mbps=39.4 maxKB=665
+METER fps=56.8 captured=110.7 latency p50=36.6 p95=102.7 p99=124.5 encode p50=20.5 p95=24.1 gap p99=85.4 max=122.9 mbps=39.6 maxKB=686

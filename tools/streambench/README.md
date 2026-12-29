@@ -29,5 +29,23 @@ median latency; raw data in `results/`.
 | Wi-Fi, low latency, 60, 3 | 49, 54 ms | 50, 30 ms |
 | Wi-Fi, standard + burst limit, 60, 3 | 54, 45 ms | 50, 27 ms |
 
-One device of each kind, in one place. Wi-Fi runs vary a lot (39 to 97 fps within one setting), so small
+### Twice the frame rate for the encoder, and Wi-Fi kept awake
+
+Later the same day, on the phone. Before and after each change, runs in alternating order:
+
+| Change | Measured | Before | After |
+|---|---|---|---|
+| Encoder told to expect twice the rate | time to encode, USB, 60 Hz | 18 ms | 9 ms |
+| | time to encode, USB, 120 Hz, burst limit | 23 ms | 8 ms |
+| | latency, USB, 60 Hz | 26 ms | 17 ms |
+| Client keeps Wi-Fi awake | ping | 33 ms | 13 ms |
+| | latency while typing, 95th percentile | 128 ms | 65 ms |
+| Both | latency, Wi-Fi, 60 Hz, 95th percentile | 70 ms | 29 ms |
+
+The bitrate stays within the request: 29 of 30 Mbit/s. Two ideas made no measurable difference and are not in
+the app: marking the connection as interactive video, and low-latency rate control without the burst limit.
+
+The table above was measured before these changes. One device of each kind, in one place. Wi-Fi runs vary a lot (39 to 97 fps within one setting), so small
 differences mean nothing. Sharpness was not compared.
+
+In the later result files a row reads `label mode fps frames doubled-rate Wi-Fi-awake`.

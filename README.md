@@ -42,9 +42,11 @@ The `native-touch` branch adds to the macOS app, installed next to the original 
   request that appears when a stream starts. This makes Screen Sharing reachable from your network.
 - **Separate USB and Wi-Fi profiles**: low-latency encoding, refresh rate and frames in flight, from the menu.
 - **The cable first**: a device also reachable through wireless debugging streams over USB when attached.
+- **Less delay**: the encoder runs at full speed, and the Android app keeps Wi-Fi awake while connected.
 - **[Measurements](tools/streambench/README.md)** behind the defaults.
 
-It needs macOS 26 on Apple silicon; build it with `macos/scripts/bundle.sh`. The Android app is unchanged.
+It needs macOS 26 on Apple silicon; build it with `macos/scripts/bundle.sh`. The Android app
+installs next to the original too; it differs only in keeping Wi-Fi awake, and either app works.
 Touch uses packages from [Marionette](macos/Vendor/README.md) (Apache-2.0).
 
 ## Features
