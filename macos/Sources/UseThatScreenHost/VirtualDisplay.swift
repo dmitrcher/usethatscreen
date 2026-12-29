@@ -48,6 +48,28 @@ public final class VirtualDisplay {
         return select(pointsW: pointsW, pointsH: pointsH, pixelW: pixelWidth, pixelH: pixelHeight)
     }
 
+    enum UnitError: Error { case unverified }
+
+    /// Whether another online display has this one's unit number. macOS 27.3 numbers a new display by how many
+    /// there are, so one created after an earlier one went away can repeat a number still in use, and
+    /// ScreenCaptureKit then captures the wrong one of the two.
+    static func sharesUnit(_ id: CGDirectDisplayID) throws -> Bool {
+        var count: UInt32 = 0
+        var ids = [CGDirectDisplayID](repeating: 0, count: 32)
+        guard CGGetOnlineDisplayList(32, &ids, &count) == .success, count < 32 else { throw UnitError.unverified }
+        return try sharesUnit(id, among: ids.prefix(Int(count)).map { ($0, CGDisplayUnitNumber($0)) })
+    }
+
+    static func sharesUnit(_ id: CGDirectDisplayID, among displays: [(id: CGDirectDisplayID, unit: UInt32)]) throws -> Bool {
+        guard let unit = displays.first(where: { $0.id == id })?.unit else { throw UnitError.unverified }
+        return displays.contains { $0.id != id && $0.unit == unit }
+    }
+
+    static func waitUntilOffline(_ id: CGDirectDisplayID) {
+        let deadline = Date().addingTimeInterval(0.4)
+        while CGDisplayIsOnline(id) != 0, Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+    }
+
     /// Current desktop size in points and pixels, once the display is online.
     public var currentMode: (points: CGSize, pixels: CGSize)? {
         guard let mode = CGDisplayCopyDisplayMode(displayID) else { return nil }

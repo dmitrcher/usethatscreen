@@ -114,6 +114,7 @@ The Android app listens on TCP port **47820**. No router port forwarding is need
 | More than one device | Select a serial with `usb SERIAL`; for an empty serial, unplug other USB devices. |
 | Device found but connection fails | Open Use That Screen on Android; verify the app is listening before retrying. |
 | Windows USB connects, shows a black screen, then times out | Compare with Wi-Fi and collect the USB diagnostics below. |
+| Mac reports “Could not verify a unique virtual display unit” | Reconnect after the displays settle. The host stops the session if it cannot verify which desktop macOS will capture. |
 | Video is blank on Mac | Enable Screen Recording, restart the host, and check the display arrangement. |
 | Picture works, touch does not on Mac | Grant **Accessibility** to **Use That Screen.app** under **Privacy & Security** ([reported as **Device Control and Data Access** on macOS 27.2](https://github.com/efekurucay/usethatscreen/issues/23#issuecomment-7785963508)). Restart the app and connect from the menu bar in desktop mode. Shared windows are view-only. |
 | One finger scrolls instead of dragging on Mac | Turn off **Tablet Gestures for New Connections** in the menu bar and reconnect. In **Direct touch** mode with local zoom/pan off, drag with one finger and scroll with two. |
