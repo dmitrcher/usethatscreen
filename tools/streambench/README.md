@@ -48,4 +48,7 @@ the app: marking the connection as interactive video, and low-latency rate contr
 The table above was measured before these changes. One device of each kind, in one place. Wi-Fi runs vary a lot (39 to 97 fps within one setting), so small
 differences mean nothing. Sharpness was not compared.
 
+To measure Wi-Fi with the cable attached, turn off "Switch Between Cable and Wi-Fi Automatically" and pick the device
+under Wi-Fi in the menu.
+
 In the later result files a row reads `label mode fps frames doubled-rate Wi-Fi-awake`.

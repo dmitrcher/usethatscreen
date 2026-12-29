@@ -61,6 +61,9 @@ public final class HostSession {
     /// Mode 1 without `autoConfirmSAS`: show the code, then call the reply with the user's answer.
     public var onConfirmCode: ((String, @escaping (Bool) -> Void) -> Void)?
     public private(set) var deviceName: String?
+    public private(set) var remoteAddress: String?
+    /// The client's device_id (hex), once the handshake is done.
+    public private(set) var deviceID: String?
 
     private let store: PairingStore
     private var options: SessionOptions
@@ -256,6 +259,8 @@ public final class HostSession {
         result = r
         pairingRetries = 0
         deviceName = r.deviceName
+        deviceID = r.deviceID.hex
+        remoteAddress = connection?.remoteAddress
         if let secret = r.pairSecret {
             store.pair(deviceID: r.deviceID, name: r.deviceName, secret: secret)
             Log.info("paired with \(r.deviceName) (\(r.deviceID.hex))")

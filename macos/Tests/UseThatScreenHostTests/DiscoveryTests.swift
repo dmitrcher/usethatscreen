@@ -67,4 +67,14 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertEqual(adb.run(["-c", "printf '%0100000d' 0; printf '%0100000d' 0 >&2"])?.count, 100000)
         XCTAssertNil(adb.run(["-c", "printf failed >&2; exit 1"]))
     }
+
+    func testParsesAddressesWithoutLoopback() {
+        let out = """
+        1: lo    inet 127.0.0.1/8 scope host lo
+        1: lo    inet6 ::1/128 scope host
+        30: wlan0    inet 192.168.1.20/24 brd 192.168.1.255 scope global wlan0
+        30: wlan0    inet6 fe80::1c2d:3eff:fe4f:5a6b/64 scope link
+        """
+        XCTAssertEqual(Adb.parseAddresses(out), ["192.168.1.20", "fe80::1c2d:3eff:fe4f:5a6b"])
+    }
 }
