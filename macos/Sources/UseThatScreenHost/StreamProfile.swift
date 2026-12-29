@@ -40,12 +40,12 @@ public struct StreamProfile: Equatable, Sendable {
         return p
     }
 
-    /// Measured over Wi-Fi (band on the tablet not recorded; see tools/streambench) at 1840x2944 (M3 Max, Lenovo TB375FC): low-latency rate control gave
-    /// 23 fps at 120 Hz against 51 without it, and 60 Hz was the most even.
+    /// Low-latency rate control was slowest over Wi-Fi. On 5 GHz a Lenovo TB375FC reached 96 fps at 120 Hz with 5 frames
+    /// in flight, 70 with 3; on 2.4 GHz it did not hold 60 (tools/streambench).
     public static var wifiDefault: StreamProfile {
         var p = StreamProfile()
         p.rateControl = .standardCapped
-        p.maxFps = 60
+        p.maxFps = 120
         return p
     }
 
