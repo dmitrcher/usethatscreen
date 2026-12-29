@@ -37,7 +37,7 @@ public final class VirtualDisplay {
 
     /// Registers a single mode of `pixelWidth x pixelHeight` backing pixels (`/2` points when `hidpi`)
     /// and switches the display to it. Returns false if CoreGraphics does not offer that mode.
-    public func apply(pixelWidth: Int, pixelHeight: Int, hidpi: Bool, refreshHz: Double) -> Bool {
+    public func apply(pixelWidth: Int, pixelHeight: Int, hidpi: Bool, refreshHz: Double, modeTimeout: TimeInterval = 3) -> Bool {
         guard max(pixelWidth, pixelHeight) <= maxPixels else { return false }
         let scale = hidpi ? 2 : 1
         let pointsW = pixelWidth / scale, pointsH = pixelHeight / scale
@@ -45,7 +45,7 @@ public final class VirtualDisplay {
         settings.hiDPI = hidpi ? 1 : 0
         settings.modes = [CGVirtualDisplayMode(width: UInt(pointsW), height: UInt(pointsH), refreshRate: refreshHz)]
         guard display.apply(settings) else { return false }
-        return select(pointsW: pointsW, pointsH: pointsH, pixelW: pixelWidth, pixelH: pixelHeight)
+        return select(pointsW: pointsW, pointsH: pointsH, pixelW: pixelWidth, pixelH: pixelHeight, timeout: modeTimeout)
     }
 
     enum UnitError: Error { case unverified }
@@ -80,9 +80,9 @@ public final class VirtualDisplay {
         m.width == pw && m.height == ph && m.pixelWidth == xw && m.pixelHeight == xh
     }
 
-    private func select(pointsW: Int, pointsH: Int, pixelW: Int, pixelH: Int) -> Bool {
+    private func select(pointsW: Int, pointsH: Int, pixelW: Int, pixelH: Int, timeout: TimeInterval) -> Bool {
         let opts = [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary
-        let deadline = Date().addingTimeInterval(3)
+        let deadline = Date().addingTimeInterval(timeout)
         var target: CGDisplayMode?
         while Date() < deadline {
             if let cur = CGDisplayCopyDisplayMode(displayID), matches(cur, pointsW, pointsH, pixelW, pixelH) { return true }
