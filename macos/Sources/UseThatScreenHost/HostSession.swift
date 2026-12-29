@@ -16,6 +16,8 @@ public struct SessionOptions {
     public var tabletGestures = false
     public var usbProfile = StreamProfile()
     public var networkProfile = StreamProfile()
+    /// The loopback endpoint is a port forwarded through wireless debugging, so the stream runs over Wi-Fi.
+    public var wirelessADB = false
 
     public init(autoConfirmSAS: Bool = false, clipboard: Bool = true, window: SCWindow? = nil) {
         self.autoConfirmSAS = autoConfirmSAS
@@ -58,6 +60,9 @@ public final class HostSession {
     /// Mode 1 without `autoConfirmSAS`: show the code, then call the reply with the user's answer.
     public var onConfirmCode: ((String, @escaping (Bool) -> Void) -> Void)?
     public private(set) var deviceName: String?
+    public private(set) var remoteAddress: String?
+    /// The client's device_id (hex), once the handshake is done.
+    public private(set) var deviceID: String?
 
     private let store: PairingStore
     private var options: SessionOptions
@@ -125,7 +130,8 @@ public final class HostSession {
         queue.async { self.close(error: nil, bye: reason) }
     }
 
-    private var link: Link? { result.flatMap { Link(rawValue: $0.link) } }
+    /// The path the video takes. Both ends see a port forwarded by adb as USB, even over Wi-Fi.
+    private var link: Link? { options.wirelessADB ? .network : result.flatMap { Link(rawValue: $0.link) } }
     private var profile: StreamProfile { StreamProfile.isUSB(link) ? options.usbProfile : options.networkProfile }
 
     /// Applies new settings; a running stream restarts with them, on the same display.
@@ -253,6 +259,8 @@ public final class HostSession {
         result = r
         pairingRetries = 0
         deviceName = r.deviceName
+        deviceID = r.deviceID.hex
+        remoteAddress = connection?.remoteAddress
         if let secret = r.pairSecret {
             store.pair(deviceID: r.deviceID, name: r.deviceName, secret: secret)
             Log.info("paired with \(r.deviceName) (\(r.deviceID.hex))")

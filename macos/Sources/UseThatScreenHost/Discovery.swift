@@ -46,10 +46,14 @@ public final class BonjourBrowser {
     }
 }
 
-/// An Android device attached over USB with debugging enabled.
+/// An Android device `adb` can reach, by cable or through wireless debugging.
 public struct UsbDevice: Hashable, Sendable {
     public let serial: String
     public let model: String?
+    /// Reached through wireless debugging. A forwarded port looks like USB to both ends, but runs over Wi-Fi.
+    public var isWireless = false
+    /// The device's own serial, the same by cable and wireless debugging.
+    public var hardwareSerial: String?
 }
 
 /// Talks to `adb`: lists attached devices and sets up `adb forward tcp:<local> tcp:47820`.
@@ -89,8 +93,54 @@ public final class Adb {
             let stateIndex = missingSerial ? 0 : 1
             guard fields.count > stateIndex, fields[stateIndex] == "device" else { return nil }
             let model = fields.dropFirst(stateIndex + 1).first { $0.hasPrefix("model:") }.map { String($0.dropFirst(6)) }
-            return UsbDevice(serial: missingSerial ? noSerial : fields[0], model: model)
+            let cable = missingSerial || fields.contains { $0.hasPrefix("usb:") }
+            return UsbDevice(serial: missingSerial ? noSerial : fields[0], model: model,
+                             isWireless: !cable && isWirelessSerial(fields[0]))
         }
+    }
+
+    /// Wireless debugging lists a device as `<host>:<port>` or `adb-<serial>-<id>._adb-tls-connect._tcp`.
+    static func isWirelessSerial(_ serial: String) -> Bool {
+        if serial.contains("._adb-tls-connect._tcp") { return true }
+        guard let colon = serial.lastIndex(of: ":") else { return false }
+        return UInt16(serial[serial.index(after: colon)...]) != nil
+    }
+
+    /// The hardware serial inside a wireless debugging service name.
+    static func hardwareSerial(fromServiceName name: String) -> String? {
+        guard name.hasPrefix("adb-"), let end = name.range(of: "._adb-tls-connect._tcp") else { return nil }
+        let body = name[name.index(name.startIndex, offsetBy: 4)..<end.lowerBound]
+        guard let dash = body.lastIndex(of: "-"), dash != body.startIndex else { return nil }
+        return String(body[..<dash])
+    }
+
+    /// One entry per device: the cable when there is one, otherwise the first wireless entry.
+    static func preferred(_ devices: [UsbDevice], hardwareSerial: (UsbDevice) -> String?) -> [UsbDevice] {
+        guard devices.contains(where: \.isWireless) else { return devices }
+        var seen = Set(devices.filter { !$0.isWireless }.map(\.serial))
+        return devices.filter { !$0.isWireless || seen.insert(hardwareSerial($0) ?? $0.serial).inserted }
+    }
+
+    /// The serial the device itself reports.
+    func hardwareSerial(of device: UsbDevice) -> String? {
+        if let serial = Self.hardwareSerial(fromServiceName: device.serial) { return serial }
+        let out = run(Self.targeted(serial: device.serial, arguments: ["shell", "getprop", "ro.serialno"]), timeout: 2)
+        guard let serial = out?.trimmingCharacters(in: .whitespacesAndNewlines), !serial.isEmpty else { return nil }
+        return serial
+    }
+
+    /// The device's own network addresses, to recognise it in a Wi-Fi session.
+    public func addresses(serial: String) -> Set<String> {
+        Self.parseAddresses(run(Self.targeted(serial: serial, arguments: ["shell", "ip", "-o", "addr", "show"]), timeout: 3) ?? "")
+    }
+
+    /// Parses `ip -o addr show`, leaving out loopback, which every device has.
+    static func parseAddresses(_ output: String) -> Set<String> {
+        Set(output.split(whereSeparator: \.isNewline).compactMap { line in
+            let f = line.split(whereSeparator: \.isWhitespace)
+            guard f.count > 3, f[1] != "lo", f[2] == "inet" || f[2] == "inet6" else { return nil }
+            return f[3].split(separator: "/").first.map(String.init)
+        })
     }
 
     static func targeted(serial: String, arguments: [String]) -> [String] {
@@ -174,12 +224,14 @@ private final class CommandOutput {
     }
 }
 
-/// Polls `adb devices` and reports changes on the main queue.
+/// Polls `adb devices` and reports changes on the main queue, listing each device once.
 public final class UsbMonitor {
     private let adb: Adb
     private let queue = DispatchQueue(label: "usethatscreen.adb")
     private var timer: DispatchSourceTimer?
     private var last: [UsbDevice] = []
+    /// Hardware serials of the wireless entries, asked once while an entry stays listed.
+    private var hardwareSerials: [String: String] = [:]
     public var onChange: (([UsbDevice]) -> Void)?
 
     public init(adb: Adb) {
@@ -191,13 +243,28 @@ public final class UsbMonitor {
         t.schedule(deadline: .now(), repeating: interval)
         t.setEventHandler { [weak self] in
             guard let self else { return }
-            let now = self.adb.devices()
+            let now = self.unique(self.adb.devices()).map { device in
+                var d = device
+                d.hardwareSerial = !d.isWireless ? (d.serial == Adb.noSerial ? nil : d.serial) : self.hardwareSerials[d.serial]
+                return d
+            }
             guard now != self.last else { return }
             self.last = now
             DispatchQueue.main.async { self.onChange?(now) }
         }
         t.resume()
         timer = t
+    }
+
+    private func unique(_ devices: [UsbDevice]) -> [UsbDevice] {
+        hardwareSerials = hardwareSerials.filter { entry in devices.contains { $0.serial == entry.key } }
+        // Asked for every wireless entry, also when it is the only one.
+        return Adb.preferred(devices) { device in
+            if let known = hardwareSerials[device.serial] { return known }
+            let serial = adb.hardwareSerial(of: device)
+            hardwareSerials[device.serial] = serial
+            return serial
+        }
     }
 
     public func stop() {

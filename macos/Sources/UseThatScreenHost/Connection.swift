@@ -71,6 +71,12 @@ public final class UseThatScreenConnection {
         return "\(endpoint)"
     }
 
+    /// The other end's IP address, without a port or interface.
+    var remoteAddress: String? {
+        guard case .hostPort(let host, _)? = nw.currentPath?.remoteEndpoint else { return nil }
+        return "\(host)".split(separator: "%").first.map(String.init)
+    }
+
     public func start() {
         nw.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
