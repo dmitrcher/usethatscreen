@@ -12,9 +12,10 @@ public final class InputInjector {
         public var displayID: CGDirectDisplayID
         public var streamWidth: Int
         public var streamHeight: Int
-        var setTouchCursorHidden: ((Bool) -> Void)?
+        var tabletGestures = false
         var nativeTouch: NativeTouch?
-        /// Hides the pointer on the tablet from a touch until the user's own mouse moves.
+        /// Hides the pointer on the tablet from a touch until the user's own mouse moves. The only switch for it:
+        /// a second one, for tablet gestures, used to show the pointer again behind this one's back.
         var setPointerHidden: ((Bool) -> Void)?
     }
 
@@ -22,7 +23,6 @@ public final class InputInjector {
     private let source = CGEventSource(stateID: .hidSystemState)
     private var target: Target?
     private var tabletGestures = TabletGestures()
-    private var touchCursorHidden = false
     private var router = TouchRouter()
     private var nativeContacts: [TouchContact] = []
     private var pointerHidden = false
@@ -219,13 +219,6 @@ public final class InputInjector {
 
     private func endTabletGestures() {
         for action in tabletGestures.update([], cancelled: true) { perform(action) }
-        setTouchCursorHidden(false)
-    }
-
-    private func setTouchCursorHidden(_ hidden: Bool) {
-        guard hidden != touchCursorHidden else { return }
-        touchCursorHidden = hidden
-        target?.setTouchCursorHidden?(hidden)
     }
 
     private func perform(_ action: TabletGestures.Action) {
@@ -273,8 +266,7 @@ public final class InputInjector {
             }
         }
         let cancelled = t.contacts.contains { $0.action == 3 }
-        if target?.setTouchCursorHidden != nil {
-            setTouchCursorHidden(!cancelled && !active.isEmpty)
+        if target?.tabletGestures == true {
             for action in tabletGestures.update(active.map { point(nx: $0.x, ny: $0.y) }, cancelled: cancelled) {
                 perform(action)
             }

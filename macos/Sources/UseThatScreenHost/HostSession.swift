@@ -531,13 +531,7 @@ public final class HostSession {
             } else {
                 target.setPointerHidden = { [weak cap] in cap?.setTouchCursorHidden($0) }
             }
-            if options.tabletGestures {
-                if let cursor {
-                    target.setTouchCursorHidden = { [weak cursor] in cursor?.setTouchHidden($0) }
-                } else {
-                    target.setTouchCursorHidden = { [weak cap] in cap?.setTouchCursorHidden($0) }
-                }
-            }
+            target.tabletGestures = options.tabletGestures
             injector.setTarget(target)
         }
         if !viewOnly, options.clipboard, clipboard == nil {
