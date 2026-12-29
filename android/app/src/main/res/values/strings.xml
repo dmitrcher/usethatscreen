@@ -68,6 +68,7 @@
     <string name="stop_service">Stop</string>
     <string name="link_usb_adb">USB</string>
     <string name="link_usb_accessory">USB accessory</string>
+    <string name="link_wifi_adb">Wi-Fi debugging</string>
     <string name="link_wifi">Wi-Fi</string>
     <string name="mode_plain">unencrypted cable link</string>
     <string name="mode_encrypted">encrypted</string>

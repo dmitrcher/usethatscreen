@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbAccessory
@@ -339,9 +340,15 @@ class ConnectionService : Service(), SessionHub.Listener {
             nm.createNotificationChannel(NotificationChannel(CHANNEL_PAIRING, context.getString(R.string.channel_pairing), NotificationManager.IMPORTANCE_HIGH))
         }
 
+        /** A port forwarded by adb looks the same by cable and through wireless debugging; the USB state tells them apart. */
+        private fun usbConnected(context: Context): Boolean =
+            ContextCompat.registerReceiver(
+                context.applicationContext, null, IntentFilter("android.hardware.usb.action.USB_STATE"), ContextCompat.RECEIVER_NOT_EXPORTED,
+            )?.getBooleanExtra("connected", false) ?: true
+
         fun linkLabel(context: Context, link: Int, mode: Int): String {
             val l = when (link) {
-                Proto.LINK_LOOPBACK -> context.getString(R.string.link_usb_adb)
+                Proto.LINK_LOOPBACK -> context.getString(if (usbConnected(context)) R.string.link_usb_adb else R.string.link_wifi_adb)
                 Proto.LINK_USB_ACCESSORY -> context.getString(R.string.link_usb_accessory)
                 else -> context.getString(R.string.link_wifi)
             }
