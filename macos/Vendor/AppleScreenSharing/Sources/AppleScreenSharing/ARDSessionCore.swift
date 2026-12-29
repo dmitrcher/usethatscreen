@@ -153,10 +153,10 @@ final class ARDSessionCore: Sendable, InputSink {
     }
 
     /// What a move that may replace an earlier one moves: only a move of the same kind does.
-    enum MoveKind {
+    enum MoveKind: Equatable {
         case pointer
-        /// The same fingers, all still touching.
-        case touch
+        /// The same fingers, all still touching the same screen.
+        case touch(screen: UInt32)
     }
 
     struct RestingPointer {
@@ -234,8 +234,9 @@ final class ARDSessionCore: Sendable, InputSink {
         var curtainState: DisplayLayout.CurtainState?
         /// The latest layout says the session is on the Mac's own screen, not one of its own.
         var isOnConsole = false
-        /// The fingers on the Mac's touch screen as the last report left them; `nil` when none.
-        var touches: (screen: UInt32, contacts: [DigitizerReport.Contact])?
+        /// The fingers on each of the Mac's touch screens as its last report left them; none for a screen without any.
+        /// The Mac keeps a touch screen per display, and they take fingers at the same time.
+        var touches: [UInt32: [DigitizerReport.Contact]] = [:]
         /// Input is held until the later of these: the Mac discards it for a while after a login,
         /// and after a High Performance display change.
         var inputHeldUntil: ContinuousClock.Instant
@@ -617,16 +618,13 @@ final class ARDSessionCore: Sendable, InputSink {
                     messages = releaseTouches(&shared)
                     return
                 }
-                if let held = shared.touches, held.screen != placement.screen {
-                    messages = releaseTouches(&shared)
-                }
                 let contacts = Self.digitizerContacts(touch.contacts, in: frame)
                 guard !contacts.isEmpty else { return }
                 let down = contacts.filter(\.isTouching)
-                if let held = shared.touches, down.count == contacts.count, down.map(\.identifier) == held.contacts.map(\.identifier) {
-                    move = .touch
+                if let held = shared.touches[placement.screen], down.count == contacts.count, down.map(\.identifier) == held.map(\.identifier) {
+                    move = .touch(screen: placement.screen)
                 }
-                shared.touches = down.isEmpty ? nil : (placement.screen, down)
+                shared.touches[placement.screen] = down.isEmpty ? nil : down
                 messages.append(ClientMessage.hidReport(display: placement.screen, report: DigitizerReport(contacts: contacts).data))
             case .releaseAll:
                 messages = releaseEverything(&shared)
@@ -968,16 +966,18 @@ final class ARDSessionCore: Sendable, InputSink {
     /// Takes every finger still down off the Mac's touch screen, as cancelled: what they started
     /// is abandoned rather than finished.
     private func releaseTouches(_ shared: inout Shared) -> [Data] {
-        guard let held = shared.touches else { return [] }
-        shared.touches = nil
-        let contacts = held.contacts.map { contact in
-            var contact = contact
-            contact.isTouching = false
-            contact.isInRange = false
-            contact.isCancelled = true
-            return contact
+        let held = shared.touches
+        shared.touches = [:]
+        return held.sorted { $0.key < $1.key }.map { screen, down in
+            let contacts = down.map { contact in
+                var contact = contact
+                contact.isTouching = false
+                contact.isInRange = false
+                contact.isCancelled = true
+                return contact
+            }
+            return ClientMessage.hidReport(display: screen, report: DigitizerReport(contacts: contacts).data)
         }
-        return [ClientMessage.hidReport(display: held.screen, report: DigitizerReport(contacts: contacts).data)]
     }
 
     /// Fingers as a Mac's touch screen reads them: positions as fractions of the display, at most

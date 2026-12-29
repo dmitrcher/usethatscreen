@@ -25,7 +25,8 @@ public final class NativeTouch: @unchecked Sendable {
     private var task: Task<Void, Never>?
     private var attempt = 0
     private var settledAt = 0.0
-    private var slots = TouchSlots()
+    /// Per display: two devices number their fingers alike, and each display follows its own.
+    private var slots: [CGDirectDisplayID: TouchSlots] = [:]
 
     /// macOS drops touches for 2 s after its own mouse or trackpad moves the pointer. Events posted
     /// by programs, this one included, do not count (measured on 27.3.1).
@@ -161,7 +162,7 @@ public final class NativeTouch: @unchecked Sendable {
         let points: [TouchEvent.Contact] = lock.withLock {
             contacts.compactMap { c in
                 let lifting = c.action >= 2
-                guard let slot = slots.slot(for: c.id, lifting: lifting) else { return nil }
+                guard let slot = slots[display, default: TouchSlots()].slot(for: c.id, lifting: lifting) else { return nil }
                 return TouchEvent.Contact(id: slot, position: PixelPoint(x: Double(c.x) / 65535 * w, y: Double(c.y) / 65535 * h),
                                           phase: c.action == 3 ? .cancelled : lifting ? .lifted : .touching)
             }
@@ -171,7 +172,7 @@ public final class NativeTouch: @unchecked Sendable {
     }
 
     /// Forgets the fingers of a gesture that ended without lifting them.
-    func resetSlots() { lock.withLock { slots.reset() } }
+    func resetSlots(on display: CGDirectDisplayID) { lock.withLock { slots[display] = nil } }
 
     private static func target(_ display: CGDirectDisplayID, in layout: DesktopLayout) -> RemoteDisplay? {
         layout.displays.first { UInt64($0.id.rawValue) == UInt64(display) && $0.state == .live }

@@ -242,7 +242,7 @@ public final class InputInjector {
             native.send(nativeContacts.map { var c = $0; c.action = 3; return c }, to: t.displayID)
         }
         nativeContacts = []
-        native.resetSlots()
+        native.resetSlots(on: t.displayID)
     }
 
     private func onTouch(_ t: Touch) {
@@ -256,11 +256,11 @@ public final class InputInjector {
             case .native:
                 native.send(t.contacts, to: target.displayID)
                 nativeContacts = active
-                if active.isEmpty { native.resetSlots() }
+                if active.isEmpty { native.resetSlots(on: target.displayID) }
                 return
             case .discard:
                 nativeContacts = []
-                if active.isEmpty { native.resetSlots() }
+                if active.isEmpty { native.resetSlots(on: target.displayID) }
                 return
             case .simulated: break
             }
