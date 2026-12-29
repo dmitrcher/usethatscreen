@@ -688,8 +688,10 @@ public final class HostSession {
         guard sid == streamID, phase == .streaming else { return }
         latest = pb
         latestPending = true
-        meter.capture()
-        if let line = meter.report(every: 2, at: CACurrentMediaTime()) { Log.debug(line) }
+        if Log.verbose {
+            meter.capture()
+            if let line = meter.report(every: 2, at: CACurrentMediaTime()) { Log.debug(line) }
+        }
         lastCaptureTime = CACurrentMediaTime()
         idleRepeatsLeft = Self.idleRepeats
         scheduleIdleRepeat(after: Self.idleDelay, streamID: sid)
@@ -739,7 +741,7 @@ public final class HostSession {
         }
         let ptsUs = UInt64(max(out.pts.seconds, 0) * 1_000_000)
         conn.send(VideoFrame(streamID: sid, frameID: nextFrameID, ptsUs: ptsUs, keyframe: out.keyframe, accessUnit: out.accessUnit))
-        meter.frameSent(nextFrameID, submitted: out.pts.seconds, bytes: out.accessUnit.count, at: CACurrentMediaTime())
+        if Log.verbose { meter.frameSent(nextFrameID, submitted: out.pts.seconds, bytes: out.accessUnit.count, at: CACurrentMediaTime()) }
         if nextFrameID == 0 || out.keyframe { Log.debug("keyframe \(nextFrameID) \(out.accessUnit.count) bytes") }
         nextFrameID &+= 1
         framesSent += 1
@@ -756,7 +758,7 @@ public final class HostSession {
     private func onAck(_ ack: FrameAck) {
         guard ack.streamID == streamID, ack.frameID < nextFrameID else { return }
         ackedFrames = max(ackedFrames, ack.frameID &+ 1)
-        meter.acked(upTo: ack.frameID, at: CACurrentMediaTime())
+        if Log.verbose { meter.acked(upTo: ack.frameID, at: CACurrentMediaTime()) }
         submitIfPossible()
     }
 

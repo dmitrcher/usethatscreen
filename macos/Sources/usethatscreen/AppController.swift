@@ -128,7 +128,10 @@ final class AppController: NSObject, NSMenuDelegate {
                 self.connectionSuspensions.insert(reason)
                 self.pendingUSB.removeAll()
                 Log.info("pausing USB connections: \(reason)")
-                for (key, active) in self.sessions where key.hasPrefix("usb:") { active.session.stop() }
+                for (key, active) in self.sessions where key.hasPrefix("usb:") {
+                    self.sessions[key]?.stoppedByApp = true
+                    active.session.stop()
+                }
             })
             workspaceObservers.append(notifications.addObserver(forName: resume, object: nil, queue: .main) { [weak self] _ in
                 guard let self else { return }
@@ -141,9 +144,6 @@ final class AppController: NSObject, NSMenuDelegate {
 
         browser.onChange = { [weak self] devices in
             guard let self else { return }
-            // A client that went away and came back may be connected to again.
-            let before = Set(self.networkDevices.compactMap(\.deviceID))
-            for id in Set(devices.compactMap(\.deviceID)).subtracting(before) { self.links.resume(id) }
             self.networkDevices = devices
             self.autoConnect()
         }
@@ -206,7 +206,9 @@ final class AppController: NSObject, NSMenuDelegate {
         let attached = autoConnectUSB ? Set(usbDevices.compactMap(deviceID(of:))) : []
         let ids = links.wifiTargets(visible: paired.compactMap(\.deviceID), active: Set(sessions.values.compactMap(\.deviceID)),
                                     attached: attached, followCable: followCable, always: autoConnectWiFi, now: CACurrentMediaTime())
-        for d in paired where d.deviceID.map(ids.contains) == true {
+        var remaining = Set(ids)
+        for d in paired {
+            guard let id = d.deviceID, remaining.remove(id) != nil else { continue }
             Log.info("picking up a paired device over Wi-Fi")
             begin(key: "net:\(d.name)", title: d.name, endpoint: d.endpoint, deviceID: d.deviceID)
         }
@@ -217,7 +219,10 @@ final class AppController: NSObject, NSMenuDelegate {
         guard let id = deviceID(of: d) else { return identify(d) }
         for (key, a) in sessions where !key.hasPrefix("usb:") && a.deviceID == id && a.wasStreaming && a.next == nil {
             Log.info("moving from Wi-Fi to the cable")
-            sessions[key]?.next = { [weak self] in self?.connectUSB(d) }
+            sessions[key]?.next = { [weak self] in
+                guard let self, self.followCable, !self.links.isPaused(id) else { return }
+                self.connectUSB(d, automatic: true)
+            }
             a.session.stop()
         }
     }
@@ -249,6 +254,7 @@ final class AppController: NSObject, NSMenuDelegate {
 
     private func disconnect(_ key: String) {
         guard let a = sessions[key] else { return }
+        sessions[key]?.next = nil
         if let id = a.deviceID { links.endedOnPurpose(id) }
         a.session.stop()
     }
@@ -337,7 +343,7 @@ final class AppController: NSObject, NSMenuDelegate {
             } else if let id = a.deviceID, !a.stoppedByApp {
                 if error != nil {
                     links.dropped(id, wasStreaming: a.wasStreaming, now: CACurrentMediaTime())
-                } else if !key.hasPrefix("usb:") {
+                } else if a.wasStreaming {
                     links.endedOnPurpose(id)  // ended on the tablet
                 }
             }

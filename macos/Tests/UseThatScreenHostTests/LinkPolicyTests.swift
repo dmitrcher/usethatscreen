@@ -34,6 +34,12 @@ final class LinkPolicyTests: XCTestCase {
         XCTAssertEqual(targets(p, always: true, now: 1), ["a", "b"])
     }
 
+    func testMultipleAdvertisementsStartOneSessionPerDevice() {
+        let ids = LinkPolicy().wifiTargets(visible: ["a", "a", "b"], active: [], attached: [],
+                                           followCable: false, always: true, now: 0)
+        XCTAssertEqual(ids, ["a", "b"])
+    }
+
     func testAlwaysWorksWithoutFollowing() {
         XCTAssertEqual(targets(LinkPolicy(), attached: ["b"], follow: false, always: true, now: 0), ["a"])
     }

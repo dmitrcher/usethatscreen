@@ -7,7 +7,7 @@ public struct LinkPolicy {
 
     private var lostUntil: [String: Double] = [:]
     private var retryAfter: [String: Double] = [:]
-    /// Disconnected on purpose: left alone until chosen again, plugged in again, or its app reopens.
+    /// Disconnected on purpose: left alone until chosen again or plugged in again.
     private var paused = Set<String>()
 
     public init() {}
@@ -46,8 +46,9 @@ public struct LinkPolicy {
     ///   - always: connect to every paired device.
     public func wifiTargets(visible: [String], active: Set<String>, attached: Set<String>,
                             followCable: Bool, always: Bool, now: Double) -> [String] {
-        visible.filter { id in
-            guard !active.contains(id), !attached.contains(id), !paused.contains(id), now >= retryAfter[id] ?? now else { return false }
+        var seen = active
+        return visible.filter { id in
+            guard seen.insert(id).inserted, !attached.contains(id), !paused.contains(id), now >= retryAfter[id] ?? now else { return false }
             return always || (followCable && now < lostUntil[id] ?? now)
         }
     }

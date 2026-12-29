@@ -10,14 +10,15 @@ import com.usethatscreen.client.Elog
  * until the next beacon. Android applies the low-latency lock only while the app is in front and the screen is on.
  */
 class WifiAwake(context: Context) {
-    private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-    private val lock = wifi.createWifiLock(
+    private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private val lock = wifi?.createWifiLock(
         @Suppress("DEPRECATION")
         if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF,
         "UseThatScreen:stream",
-    ).apply { setReferenceCounted(false) }
+    )?.apply { setReferenceCounted(false) }
 
     fun hold(on: Boolean) {
+        val lock = lock ?: return
         if (on == lock.isHeld) return
         try {
             if (on) lock.acquire() else lock.release()
