@@ -12,6 +12,7 @@ final class AppController: NSObject, NSMenuDelegate {
     private struct Active {
         let session: HostSession
         var title: String
+        let path: String
         var state: SessionState
         var cleanup: (() -> Void)?
     }
@@ -165,8 +166,14 @@ final class AppController: NSObject, NSMenuDelegate {
         if let adb {
             let monitor = UsbMonitor(adb: adb)
             monitor.onChange = { [weak self] devices in
-                self?.usbDevices = devices
-                self?.autoConnect()
+                guard let self else { return }
+                self.usbDevices = devices
+                // A device plugged in while it streams through wireless debugging moves to the cable.
+                for (key, a) in self.sessions where a.path == Self.wirelessPath && !devices.contains(where: { "usb:\($0.serial)" == key }) {
+                    Log.info("leaving wireless debugging: the device is attached by cable or gone")
+                    a.session.stop()
+                }
+                self.autoConnect()
             }
             monitor.start()
             usbMonitor = monitor
@@ -232,20 +239,25 @@ final class AppController: NSObject, NSMenuDelegate {
                     return
                 }
                 let ep = NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!)
-                self.begin(key: key, title: device.model ?? device.serial, endpoint: ep, cleanup: removeForward)
+                self.begin(key: key, title: device.model ?? device.serial, endpoint: ep,
+                           path: device.isWireless ? Self.wirelessPath : "cable", cleanup: removeForward)
             }
         }
     }
 
-    private func begin(key: String, title: String, endpoint: NWEndpoint, cleanup: (() -> Void)? = nil) {
+    private static let wirelessPath = "Wi-Fi debugging"
+
+    private func begin(key: String, title: String, endpoint: NWEndpoint, path: String = "Wi-Fi", cleanup: (() -> Void)? = nil) {
         guard sessions[key] == nil else { return }
         var options = SessionOptions(window: sharedWindow)
         options.tabletGestures = tabletGestures
         options.nativeTouch = nativeTouch
         options.usbProfile = profile("usb")
         options.networkProfile = profile("wifi")
+        options.wirelessADB = path == Self.wirelessPath
+        Log.info("connecting by \(path)")
         let s = HostSession(endpoint: endpoint, store: store, options: options)
-        sessions[key] = Active(session: s, title: title, state: .connecting, cleanup: cleanup)
+        sessions[key] = Active(session: s, title: title, path: path, state: .connecting, cleanup: cleanup)
         s.onStateChange = { [weak self] state in self?.update(key: key, session: s, state: state) }
         s.onConfirmCode = { [weak self] code, reply in self?.confirm(key: key, code: code, reply: reply) }
         s.start()
@@ -321,7 +333,7 @@ final class AppController: NSObject, NSMenuDelegate {
         if !sessions.isEmpty {
             menu.addItem(header("Connected"))
             for (key, a) in sessions.sorted(by: { $0.key < $1.key }) {
-                let item = NSMenuItem(title: "\(a.title) — \(describe(a.state))", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(title: "\(a.title) — \(describe(a.state)), \(a.path)", action: nil, keyEquivalent: "")
                 let sub = NSMenu()
                 sub.addItem(action("Disconnect") { [weak self] in self?.sessions[key]?.session.stop() })
                 item.submenu = sub
@@ -351,7 +363,7 @@ final class AppController: NSObject, NSMenuDelegate {
         }
         for d in usbDevices {
             let key = "usb:\(d.serial)"
-            let item = action(d.model ?? d.serial) { [weak self] in
+            let item = action((d.model ?? d.serial) + (d.isWireless ? " (Wi-Fi debugging)" : "")) { [weak self] in
                 self?.usbRetryAfter[d.serial] = nil
                 self?.connectUSB(d)
             }

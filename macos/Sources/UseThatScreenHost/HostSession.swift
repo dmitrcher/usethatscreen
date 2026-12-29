@@ -17,6 +17,8 @@ public struct SessionOptions {
     public var nativeTouch: NativeTouch?
     public var usbProfile = StreamProfile()
     public var networkProfile = StreamProfile()
+    /// The loopback endpoint is a port forwarded through wireless debugging, so the stream runs over Wi-Fi.
+    public var wirelessADB = false
 
     public init(autoConfirmSAS: Bool = false, clipboard: Bool = true, window: SCWindow? = nil) {
         self.autoConfirmSAS = autoConfirmSAS
@@ -125,7 +127,8 @@ public final class HostSession {
         queue.async { self.close(error: nil, bye: reason) }
     }
 
-    private var link: Link? { result.flatMap { Link(rawValue: $0.link) } }
+    /// The path the video takes. Both ends see a port forwarded by adb as USB, even over Wi-Fi.
+    private var link: Link? { options.wirelessADB ? .network : result.flatMap { Link(rawValue: $0.link) } }
     private var profile: StreamProfile { StreamProfile.isUSB(link) ? options.usbProfile : options.networkProfile }
 
     /// Applies new settings; a running stream restarts with them, on the same display.

@@ -14,6 +14,32 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertEqual(devices.map(\.model), ["9469X", "SM_T870", nil])
     }
 
+    private let phone = """
+        List of devices attached
+        192.168.1.20:5555      device product:p model:Phone device:d transport_id:3
+        ABC123                 device usb:1048576X product:p model:Phone device:d transport_id:1
+        adb-ABC123-XyZ12._adb-tls-connect._tcp device product:p model:Phone device:d transport_id:2
+        """
+
+    func testWirelessDebuggingIsNotUSB() {
+        XCTAssertEqual(Adb.parseDevices(phone).map(\.isWireless), [true, false, true])
+        XCTAssertEqual(Adb.hardwareSerial(fromServiceName: "adb-ABC123-XyZ12._adb-tls-connect._tcp"), "ABC123")
+        XCTAssertEqual(Adb.hardwareSerial(fromServiceName: "adb-A-B-XyZ12._adb-tls-connect._tcp"), "A-B")
+        XCTAssertNil(Adb.hardwareSerial(fromServiceName: "192.168.1.20:5555"))
+        for cable in ["R58N12345", "emulator-5554", Adb.noSerial] { XCTAssertFalse(Adb.isWirelessSerial(cable), cable) }
+    }
+
+    func testCableWinsOverWirelessEntriesOfTheSameDevice() {
+        let serials = ["192.168.1.20:5555": "ABC123", "adb-ABC123-XyZ12._adb-tls-connect._tcp": "ABC123"]
+        let all = Adb.parseDevices(phone)
+        let pick = { (d: [UsbDevice]) in Adb.preferred(d) { serials[$0.serial] }.map(\.serial) }
+        XCTAssertEqual(pick(all), ["ABC123"])
+        XCTAssertEqual(pick(all.filter(\.isWireless)), ["192.168.1.20:5555"])
+        // Another device of the same model stays listed, also when its serial is unknown.
+        let other = UsbDevice(serial: "192.168.1.30:5555", model: "Phone", isWireless: true)
+        XCTAssertEqual(pick(all + [other]), ["ABC123", other.serial])
+    }
+
     func testIncompleteLinesAreIgnored() {
         for output in ["", "\n\n", "List of devices attached", "serial", "(no serial number)", "(no serial number) offline"] {
             XCTAssertTrue(Adb.parseDevices(output).isEmpty, output)
