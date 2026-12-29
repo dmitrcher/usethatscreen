@@ -48,6 +48,17 @@ the app: marking the connection as interactive video, and low-latency rate contr
 The table above was measured before these changes. One device of each kind, in one place. Wi-Fi runs vary a lot (39 to 97 fps within one setting), so small
 differences mean nothing. Sharpness was not compared.
 
+Check the band on the device itself first (`adb shell cmd wifi status`). The tablet had joined a router's 2.4 GHz network
+(802.11n, 52 Mbit/s) while the Mac was on 5 GHz, under one network name:
+
+| Tablet over Wi-Fi | 2.4 GHz | 5 GHz |
+|---|---|---|
+| 60 Hz, 3 frames in flight | 35 fps | 55 fps |
+| 60 Hz, 95th percentile latency | 181 ms | 61 ms |
+| 120 Hz, 5 frames in flight | not measured | 96 fps, 38 ms median |
+
+The band was not recorded for the tablet's Wi-Fi column in the first table, so its figures may be from 2.4 GHz.
+
 To measure Wi-Fi with the cable attached, turn off "Switch Between Cable and Wi-Fi Automatically" and pick the device
 under Wi-Fi in the menu.
 

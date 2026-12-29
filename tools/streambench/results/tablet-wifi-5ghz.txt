@@ -1,0 +1,32 @@
+## 60f3 80000 60 3 | source fps 62.4 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=53.2 captured=56.7 latency p50=37.5 p95=86.0 p99=116.4 encode p50=8.4 p95=9.4 gap p99=84.6 max=131.6 mbps=39.1 maxKB=1063
+METER fps=56.8 captured=57.7 latency p50=36.9 p95=51.2 p99=59.5 encode p50=8.4 p95=8.7 gap p99=41.6 max=47.6 mbps=37.1 maxKB=105
+METER fps=56.3 captured=57.8 latency p50=40.1 p95=48.8 p99=105.9 encode p50=14.6 p95=15.5 gap p99=34.8 max=94.2 mbps=39.3 maxKB=872
+## 60f5 80000 60 5 | source fps 62.4 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=53.9 captured=54.4 latency p50=37.7 p95=70.6 p99=106.5 encode p50=8.4 p95=8.8 gap p99=84.6 max=144.1 mbps=38.6 maxKB=1070
+METER fps=56.9 captured=57.4 latency p50=38.2 p95=49.4 p99=61.2 encode p50=8.4 p95=8.8 gap p99=35.5 max=36.9 mbps=37.1 maxKB=107
+METER fps=55.9 captured=56.9 latency p50=42.2 p95=62.7 p99=110.9 encode p50=14.8 p95=15.4 gap p99=43.6 max=81.3 mbps=39.3 maxKB=872
+## 120f3 80000 120 3 | source fps 124.7 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=80.7 captured=110.1 latency p50=34.4 p95=52.3 p99=62.9 encode p50=8.3 p95=12.2 gap p99=31.9 max=39.6 mbps=55.2 maxKB=129
+METER fps=68.2 captured=110.0 latency p50=38.1 p95=68.4 p99=113.1 encode p50=8.4 p95=12.5 gap p99=65.2 max=103.3 mbps=51.4 maxKB=870
+METER fps=67.2 captured=108.6 latency p50=39.5 p95=71.1 p99=126.8 encode p50=8.4 p95=13.8 gap p99=92.0 max=126.7 mbps=52.6 maxKB=867
+## 120f5 80000 120 5 | source fps 124.4 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=94.1 captured=100.1 latency p50=35.6 p95=61.2 p99=102.4 encode p50=8.5 p95=10.3 gap p99=47.1 max=147.8 mbps=66.9 maxKB=1029
+METER fps=90.7 captured=104.2 latency p50=38.5 p95=71.7 p99=142.0 encode p50=8.4 p95=12.3 gap p99=53.4 max=117.2 mbps=65.2 maxKB=857
+METER fps=92.2 captured=105.7 latency p50=39.0 p95=105.3 p99=141.2 encode p50=8.5 p95=11.8 gap p99=121.0 max=134.0 mbps=65.5 maxKB=857
+## 60f5 80000 60 5 | source fps 62.3 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=49.8 captured=49.8 latency p50=35.3 p95=42.4 p99=45.4 encode p50=8.5 p95=9.0 gap p99=59.6 max=59.6 mbps=32.3 maxKB=128
+METER fps=41.3 captured=40.3 latency p50=39.3 p95=71.8 p99=79.9 encode p50=8.6 p95=9.2 gap p99=81.7 max=81.7 mbps=27.2 maxKB=123
+METER fps=50.6 captured=53.6 latency p50=38.8 p95=80.6 p99=161.4 encode p50=8.6 p95=14.9 gap p99=54.5 max=143.7 mbps=37.3 maxKB=856
+## 60f3 80000 60 3 | source fps 62.3 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=51.4 captured=54.9 latency p50=35.8 p95=70.3 p99=121.6 encode p50=8.3 p95=9.4 gap p99=94.6 max=132.3 mbps=37.5 maxKB=1059
+METER fps=57.0 captured=57.5 latency p50=36.3 p95=52.6 p99=74.9 encode p50=8.2 p95=8.5 gap p99=42.0 max=50.2 mbps=36.7 maxKB=107
+METER fps=55.6 captured=57.1 latency p50=40.8 p95=57.1 p99=79.7 encode p50=14.4 p95=17.5 gap p99=47.8 max=80.3 mbps=39.2 maxKB=875
+## 120f5 80000 120 5 | source fps 124.1 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=101.0 captured=108.0 latency p50=38.0 p95=67.8 p99=83.1 encode p50=8.4 p95=9.8 gap p99=41.7 max=55.3 mbps=66.2 maxKB=177
+METER fps=97.8 captured=104.8 latency p50=38.0 p95=57.6 p99=132.1 encode p50=8.4 p95=10.6 gap p99=36.0 max=94.6 mbps=66.9 maxKB=864
+METER fps=97.8 captured=104.8 latency p50=38.5 p95=57.7 p99=106.3 encode p50=8.3 p95=12.6 gap p99=43.9 max=84.0 mbps=66.7 maxKB=873
+## 120f3 80000 120 3 | source fps 124.6 on Use That Screen 联想小新Pad Pro 12.7
+METER fps=67.9 captured=104.8 latency p50=38.0 p95=57.2 p99=115.7 encode p50=8.4 p95=13.4 gap p99=45.3 max=136.5 mbps=53.1 maxKB=1064
+METER fps=71.7 captured=107.6 latency p50=37.9 p95=57.9 p99=110.4 encode p50=8.3 p95=13.2 gap p99=48.3 max=79.3 mbps=52.5 maxKB=871
+METER fps=63.0 captured=107.4 latency p50=39.6 p95=81.9 p99=117.7 encode p50=8.4 p95=12.6 gap p99=70.3 max=97.5 mbps=50.5 maxKB=883
