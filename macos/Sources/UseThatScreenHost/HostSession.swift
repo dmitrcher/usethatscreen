@@ -585,6 +585,7 @@ public final class HostSession {
 
     private func makeEncoder(codec: Codec, width: Int, height: Int, fps: Int, kbps: Int, streamID sid: UInt32) throws -> VideoEncoder {
         try VideoEncoder(codec: codec, width: width, height: height, fps: fps, bitrateKbps: kbps,
+                         link: result.flatMap { Link(rawValue: $0.link) },
                          onOutput: { [weak self] out in self?.queue.async { self?.onEncoded(out, streamID: sid) } },
                          onDrop: { [weak self] in self?.queue.async { self?.onEncodeDropped(streamID: sid) } })
     }

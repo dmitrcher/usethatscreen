@@ -30,10 +30,15 @@ public final class VideoEncoder {
     private let onOutput: (Output) -> Void
     private let onDrop: () -> Void
 
+    // Keep burst limits on network links. Above 4K60, rate control can stall high-refresh USB streams.
+    static func useStandardRateControl(codec: Codec, width: Int, height: Int, fps: Int, link: Link?) -> Bool {
+        codec == .hevc && (link == .loopback || link == .usbAccessory) && width * height * fps > 3840 * 2160 * 60
+    }
+
     /// - Parameters:
     ///   - onOutput: called on a VideoToolbox thread, in submission order.
     ///   - onDrop: called when a submitted frame produced no output.
-    public init(codec: Codec, width: Int, height: Int, fps: Int, bitrateKbps: Int,
+    public init(codec: Codec, width: Int, height: Int, fps: Int, bitrateKbps: Int, link: Link? = nil,
                 onOutput: @escaping (Output) -> Void, onDrop: @escaping () -> Void) throws {
         self.codec = codec
         self.width = width
@@ -50,7 +55,8 @@ public final class VideoEncoder {
         ]
         var status: OSStatus = -1
         var hardwareRequired = false
-        for spec in attempts {
+        let standard = Self.useStandardRateControl(codec: codec, width: width, height: height, fps: fps, link: link)
+        for spec in attempts.dropFirst(standard ? 1 : 0) {
             var s: VTCompressionSession?
             status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height),
                                                 codecType: codecType, encoderSpecification: spec as CFDictionary,
@@ -78,8 +84,10 @@ public final class VideoEncoder {
         // Keyframes come on demand (new stream, KEYFRAME_REQ); a periodic one bounds recovery time.
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, fps * 30)
         set(kVTCompressionPropertyKey_AverageBitRate, bitrateKbps * 1000)
-        let bytesPerSecond = bitrateKbps * 1000 / 8
-        set(kVTCompressionPropertyKey_DataRateLimits, [bytesPerSecond * 3 / 2, 1] as CFArray)
+        if !standard {
+            let bytesPerSecond = bitrateKbps * 1000 / 8
+            set(kVTCompressionPropertyKey_DataRateLimits, [bytesPerSecond * 3 / 2, 1] as CFArray)
+        }
         set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue!)
         set(kVTCompressionPropertyKey_MaximizePowerEfficiency, kCFBooleanFalse!)
 

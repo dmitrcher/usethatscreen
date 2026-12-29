@@ -3,6 +3,17 @@ import UseThatScreenProtocol
 @testable import UseThatScreenHost
 
 final class EncoderSelectionTests: XCTestCase {
+    func testStandardRateControlOnlyForHighPixelRateUSBHEVC() {
+        let standard = VideoEncoder.useStandardRateControl
+        XCTAssertTrue(standard(.hevc, 2944, 1840, 120, .loopback))
+        XCTAssertTrue(standard(.hevc, 1840, 2944, 120, .usbAccessory))
+        XCTAssertFalse(standard(.hevc, 3840, 2160, 60, .loopback))
+        XCTAssertFalse(standard(.hevc, 1920, 1080, 120, .loopback))
+        XCTAssertFalse(standard(.h264, 2944, 1840, 120, .loopback))
+        XCTAssertFalse(standard(.hevc, 2944, 1840, 120, .network))
+        XCTAssertFalse(standard(.hevc, 2944, 1840, 120, nil))
+    }
+
     private enum Unavailable: Error { case hevc, h264 }
 
     private func bitrate(_ codec: Codec) -> Int {
