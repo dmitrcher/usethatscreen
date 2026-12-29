@@ -1,0 +1,206 @@
+diff --git a/Packages/AppleScreenSharing/Package.swift b/Packages/AppleScreenSharing/Package.swift
+index 1c8579f..99fdf56 100644
+--- a/Packages/AppleScreenSharing/Package.swift
++++ b/Packages/AppleScreenSharing/Package.swift
+@@ -1,72 +1,18 @@
+ // swift-tools-version: 6.2
+ // Copyright © 2026 Turing Software, LLC
+ // SPDX-License-Identifier: Apache-2.0
+-
++// Changed for Use That Screen: no tests, no SSH transport, BigInt pinned to one commit.
+ import PackageDescription
+-
++let core: Target.Dependency = .product(name: "RemoteDesktopCore", package: "RemoteDesktopCore")
+ let package = Package(
+-    name: "AppleScreenSharing",
+-    defaultLocalization: "en",
+-    platforms: [.iOS(.v26), .macOS(.v26), .visionOS(.v26)],
+-    products: [
+-        .library(name: "AppleScreenSharing", targets: ["AppleScreenSharing"]),
+-        .library(name: "ARDProtocol", targets: ["ARDProtocol"]),
+-        // For tools that stand between a viewer and a Mac (marionettectl proxy).
+-        .library(name: "ARDCrypto", targets: ["ARDCrypto"]),
+-    ],
+-    dependencies: [
+-        .package(path: "../RemoteDesktopCore"),
+-        .package(path: "../SwiftSRTP"),
+-        .package(path: "../RemoteDesktopDecode"),
+-        .package(path: "../RemoteDesktopTransport"),
+-        .package(url: "https://github.com/attaswift/BigInt.git", from: "5.7.0"),
+-    ],
++    name: "AppleScreenSharing", defaultLocalization: "en", platforms: [.macOS(.v26)],
++    products: [.library(name: "AppleScreenSharing", targets: ["AppleScreenSharing"])],
++    dependencies: [.package(path: "../RemoteDesktopCore"), .package(path: "../SwiftSRTP"), .package(path: "../RemoteDesktopDecode"),
++                   .package(url: "https://github.com/attaswift/BigInt.git", revision: "e07e00fa1fd435143a2dcf8b7eec9a7710b2fdfe")],
+     targets: [
+-        // Wire formats and parsers. No cryptography and no I/O, so it can be fuzzed on its own.
+-        .target(
+-            name: "ARDProtocol",
+-            dependencies: [.product(name: "RemoteDesktopCore", package: "RemoteDesktopCore")],
+-            resources: [.process("Resources")],
+-            // Optimised in every configuration, as ARDCrypto is: unoptimised, Adaptive quality's
+-            // tile decoder took 4.2 s for one whole 2048 × 1536 update, against tens of milliseconds.
+-            swiftSettings: [.unsafeFlags(["-O"])],
+-            linkerSettings: [.linkedLibrary("z")]
+-        ),
+-        // Login mathematics and the record layer. No I/O.
+-        .target(
+-            name: "ARDCrypto",
+-            dependencies: ["ARDProtocol", .product(name: "BigInt", package: "BigInt")],
+-            // Optimised in every configuration: unoptimised, a login's 4096-bit arithmetic takes
+-            // seconds, and debug builds are where the app is run most.
+-            swiftSettings: [.unsafeFlags(["-O"])]
+-        ),
+-        .target(
+-            name: "AppleScreenSharing",
+-            dependencies: [
+-                "ARDProtocol",
+-                "ARDCrypto",
+-                .product(name: "RemoteDesktopCore", package: "RemoteDesktopCore"),
+-                .product(name: "SwiftSRTP", package: "SwiftSRTP"),
+-                .product(name: "RemoteDesktopDecode", package: "RemoteDesktopDecode"),
+-            ],
+-            resources: [.process("Resources")]
+-        ),
+-        .target(name: "ARDTestSupport", path: "Tests/ARDTestSupport"),
+-        .testTarget(name: "ARDProtocolTests", dependencies: ["ARDProtocol", "ARDTestSupport"], resources: [.copy("Fixtures")]),
+-        .testTarget(name: "ARDCryptoTests", dependencies: ["ARDCrypto", "ARDTestSupport"]),
+-        .testTarget(
+-            name: "AppleScreenSharingTests",
+-            dependencies: [
+-                "AppleScreenSharing",
+-                "ARDProtocol",
+-                "ARDCrypto",
+-                .product(name: "BigInt", package: "BigInt"),
+-                .product(name: "RemoteDesktopDecode", package: "RemoteDesktopDecode"),
+-                .product(name: "SwiftSRTP", package: "SwiftSRTP"),
+-                .product(name: "RemoteDesktopConformance", package: "RemoteDesktopCore"),
+-                .product(name: "RemoteDesktopTransport", package: "RemoteDesktopTransport"),
+-            ]
+-        ),
+-    ],
+-    swiftLanguageModes: [.v6]
+-)
++        .target(name: "ARDProtocol", dependencies: [core], resources: [.process("Resources")], linkerSettings: [.linkedLibrary("z")]),
++        .target(name: "ARDCrypto", dependencies: ["ARDProtocol", .product(name: "BigInt", package: "BigInt")]),
++        .target(name: "AppleScreenSharing", dependencies: ["ARDProtocol", "ARDCrypto", core,
++            .product(name: "SwiftSRTP", package: "SwiftSRTP"), .product(name: "RemoteDesktopDecode", package: "RemoteDesktopDecode")],
++            resources: [.process("Resources")]),
++    ], swiftLanguageModes: [.v6])
+diff --git a/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDEngine.swift b/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDEngine.swift
+index 2afa0dc..e7c0219 100644
+--- a/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDEngine.swift
++++ b/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDEngine.swift
+@@ -477,7 +477,7 @@ actor ARDEngine {
+         if !suspended {
+             connection.send(ClientMessage.framebufferUpdateRequest(incremental: !requestingWholePicture, x: 0, y: 0, width: width, height: height))
+         }
+-        connection.send(ClientMessage.autoFramebufferUpdate(interval: suspended ? nil : .zero, width: width, height: height))
++        connection.send(ClientMessage.autoFramebufferUpdate(interval: suspended || !core.timing.receivesPictures ? nil : .zero, width: width, height: height))
+     }
+ 
+     /// Called when the app goes to the background: the Mac stops pushing updates.
+diff --git a/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDSessionCore.swift b/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDSessionCore.swift
+index 01480f2..ff7e5eb 100644
+--- a/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDSessionCore.swift
++++ b/Packages/AppleScreenSharing/Sources/AppleScreenSharing/ARDSessionCore.swift
+@@ -98,6 +98,8 @@ struct SessionTiming: Sendable {
+     var encryptsInput = true
+     /// Standard mode says it shows every display, as Screen Sharing.app does. Off only for experiments.
+     var saysEveryDisplay = true
++    /// Local change: whether the Mac streams its screen after the first picture. Input-only sessions turn it off.
++    var receivesPictures = true
+     /// How long after the last move, release or scroll the resting pointer is nudged, each time, so
+     /// that the Mac sends the cursor shape that input led to (see
+     /// ``ARDSessionCore/schedulePointerNudge(_:)``); empty never nudges. The first is for a shape
+@@ -151,10 +153,10 @@ final class ARDSessionCore: Sendable, InputSink {
+     }
+ 
+     /// What a move that may replace an earlier one moves: only a move of the same kind does.
+-    enum MoveKind {
++    enum MoveKind: Equatable {
+         case pointer
+-        /// The same fingers, all still touching.
+-        case touch
++        /// The same fingers, all still touching the same screen.
++        case touch(screen: UInt32)
+     }
+ 
+     struct RestingPointer {
+@@ -232,8 +234,9 @@ final class ARDSessionCore: Sendable, InputSink {
+         var curtainState: DisplayLayout.CurtainState?
+         /// The latest layout says the session is on the Mac's own screen, not one of its own.
+         var isOnConsole = false
+-        /// The fingers on the Mac's touch screen as the last report left them; `nil` when none.
+-        var touches: (screen: UInt32, contacts: [DigitizerReport.Contact])?
++        /// The fingers on each of the Mac's touch screens as its last report left them; none for a screen without any.
++        /// The Mac keeps a touch screen per display, and they take fingers at the same time.
++        var touches: [UInt32: [DigitizerReport.Contact]] = [:]
+         /// Input is held until the later of these: the Mac discards it for a while after a login,
+         /// and after a High Performance display change.
+         var inputHeldUntil: ContinuousClock.Instant
+@@ -615,16 +618,13 @@ final class ARDSessionCore: Sendable, InputSink {
+                     messages = releaseTouches(&shared)
+                     return
+                 }
+-                if let held = shared.touches, held.screen != placement.screen {
+-                    messages = releaseTouches(&shared)
+-                }
+                 let contacts = Self.digitizerContacts(touch.contacts, in: frame)
+                 guard !contacts.isEmpty else { return }
+                 let down = contacts.filter(\.isTouching)
+-                if let held = shared.touches, down.count == contacts.count, down.map(\.identifier) == held.contacts.map(\.identifier) {
+-                    move = .touch
++                if let held = shared.touches[placement.screen], down.count == contacts.count, down.map(\.identifier) == held.map(\.identifier) {
++                    move = .touch(screen: placement.screen)
+                 }
+-                shared.touches = down.isEmpty ? nil : (placement.screen, down)
++                shared.touches[placement.screen] = down.isEmpty ? nil : down
+                 messages.append(ClientMessage.hidReport(display: placement.screen, report: DigitizerReport(contacts: contacts).data))
+             case .releaseAll:
+                 messages = releaseEverything(&shared)
+@@ -966,16 +966,18 @@ final class ARDSessionCore: Sendable, InputSink {
+     /// Takes every finger still down off the Mac's touch screen, as cancelled: what they started
+     /// is abandoned rather than finished.
+     private func releaseTouches(_ shared: inout Shared) -> [Data] {
+-        guard let held = shared.touches else { return [] }
+-        shared.touches = nil
+-        let contacts = held.contacts.map { contact in
+-            var contact = contact
+-            contact.isTouching = false
+-            contact.isInRange = false
+-            contact.isCancelled = true
+-            return contact
++        let held = shared.touches
++        shared.touches = [:]
++        return held.sorted { $0.key < $1.key }.map { screen, down in
++            let contacts = down.map { contact in
++                var contact = contact
++                contact.isTouching = false
++                contact.isInRange = false
++                contact.isCancelled = true
++                return contact
++            }
++            return ClientMessage.hidReport(display: screen, report: DigitizerReport(contacts: contacts).data)
+         }
+-        return [ClientMessage.hidReport(display: held.screen, report: DigitizerReport(contacts: contacts).data)]
+     }
+ 
+     /// Fingers as a Mac's touch screen reads them: positions as fractions of the display, at most
+diff --git a/Packages/AppleScreenSharing/Sources/AppleScreenSharing/AppleScreenSharingBackend.swift b/Packages/AppleScreenSharing/Sources/AppleScreenSharing/AppleScreenSharingBackend.swift
+index 99e8bdb..0944693 100644
+--- a/Packages/AppleScreenSharing/Sources/AppleScreenSharing/AppleScreenSharingBackend.swift
++++ b/Packages/AppleScreenSharing/Sources/AppleScreenSharing/AppleScreenSharingBackend.swift
+@@ -96,6 +96,12 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
+         set { sessionTiming.holdsInputAroundDisplayChanges = newValue }
+     }
+ 
++    /// Local change: false for a session that only sends input.
++    public var receivesPictures: Bool {
++        get { sessionTiming.receivesPictures }
++        set { sessionTiming.receivesPictures = newValue }
++    }
++
+     public init() {}
+ 
+     public var descriptor: BackendDescriptor {

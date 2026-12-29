@@ -14,6 +14,8 @@ public struct SessionOptions {
     public var clipboard = true
     public var window: SCWindow?
     public var tabletGestures = false
+    /// Takes fingers as real touches when it can; otherwise they become mouse events.
+    public var touchScreen: TouchScreen?
     public var usbProfile = StreamProfile()
     public var networkProfile = StreamProfile()
     /// The loopback endpoint is a port forwarded through wireless debugging, so the stream runs over Wi-Fi.
@@ -533,7 +535,9 @@ public final class HostSession {
         }
         if !viewOnly {
             var target = InputInjector.Target(displayID: displayID, streamWidth: w, streamHeight: h)
-            if options.tabletGestures {
+            target.touchScreen = options.touchScreen
+            target.tabletGestures = options.tabletGestures
+            if options.tabletGestures || options.touchScreen != nil {
                 if let cursor {
                     target.setTouchCursorHidden = { [weak cursor] in cursor?.setTouchHidden($0) }
                 } else {
