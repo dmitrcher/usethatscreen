@@ -261,3 +261,12 @@ together.
 ## License
 
 [MIT](LICENSE)
+
+## Star History
+
+<a href="https://www.star-history.com/#efekurucay/usethatscreen&amp;Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=efekurucay/usethatscreen&amp;type=Date&amp;theme=dark">
+    <img alt="Use That Screen GitHub stars over time" src="https://api.star-history.com/svg?repos=efekurucay/usethatscreen&amp;type=Date&amp;theme=light">
+  </picture>
+</a>
