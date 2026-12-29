@@ -84,6 +84,12 @@
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:iconSpaceReserved="false"
+            app:key="wifi_awake"
+            app:summary="@string/pref_wifi_awake_summary"
+            app:title="@string/pref_wifi_awake" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
             app:key="auto_start"
             app:title="@string/pref_auto_start" />
         <Preference
