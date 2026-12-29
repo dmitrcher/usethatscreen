@@ -30,6 +30,15 @@ public struct StreamProfile: Equatable, Sendable {
 
     public static func isUSB(_ link: Link?) -> Bool { link == .loopback || link == .usbAccessory }
 
+    /// Standard rate control beat low latency at 60 Hz too once it ran at full speed (17 against 31 ms), and a
+    /// Lenovo TB375FC went from 75 to 95 fps with 5 frames in flight instead of 3.
+    public static var usbDefault: StreamProfile {
+        var p = StreamProfile()
+        p.rateControl = .standard
+        p.framesInFlight = 5
+        return p
+    }
+
     /// Measured over 5 GHz Wi-Fi at 1840x2944 (M3 Max, Lenovo TB375FC): low-latency rate control gave
     /// 23 fps at 120 Hz against 51 without it, and 60 Hz was the most even.
     public static var wifiDefault: StreamProfile {

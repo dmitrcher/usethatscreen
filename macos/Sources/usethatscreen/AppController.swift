@@ -91,7 +91,7 @@ final class AppController: NSObject, NSMenuDelegate {
     }
 
     private func profile(_ prefix: String) -> StreamProfile {
-        StreamProfile(defaults: .standard, prefix: prefix, fallback: prefix == "wifi" ? .wifiDefault : StreamProfile())
+        StreamProfile(defaults: .standard, prefix: prefix, fallback: prefix == "wifi" ? .wifiDefault : .usbDefault)
     }
 
     private func applyProfiles() {

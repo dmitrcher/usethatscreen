@@ -28,6 +28,7 @@ final class StreamProfileTests: XCTestCase {
         defer { d.removePersistentDomain(forName: name) }
         XCTAssertEqual(StreamProfile(defaults: d, prefix: "wifi"), StreamProfile())
         XCTAssertEqual(StreamProfile(defaults: d, prefix: "wifi", fallback: .wifiDefault), .wifiDefault)
+        XCTAssertEqual(StreamProfile(defaults: d, prefix: "usb", fallback: .usbDefault), .usbDefault)
         d.set(0, forKey: "wifi.maxFps")
         XCTAssertEqual(StreamProfile(defaults: d, prefix: "wifi", fallback: .wifiDefault).maxFps, 0)
         d.set("standard", forKey: "wifi.rateControl")
