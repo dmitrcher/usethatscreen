@@ -44,6 +44,7 @@ The `native-touch` branch adds to the macOS app, installed next to the original 
 - **The cable first**: a paired device moves to USB when plugged in and back to Wi-Fi when unplugged. The menu has separate
   options for connecting by USB, connecting over Wi-Fi (off by default) and switching between them.
 - **Less delay**: the encoder runs at full speed, and the Android app keeps Wi-Fi awake while connected.
+- **Two devices at once**: works around [a macOS bug](docs/MACOS-DISPLAY-UNIT-BUG.md) that showed one device's desktop on the other.
 - **[Measurements](tools/streambench/README.md)** behind the defaults.
 
 It needs macOS 26 on Apple silicon; build it with `macos/scripts/bundle.sh`. The Android app
