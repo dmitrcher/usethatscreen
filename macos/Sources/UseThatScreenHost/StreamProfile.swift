@@ -30,7 +30,8 @@ public struct StreamProfile: Equatable, Sendable {
 
     public static func isUSB(_ link: Link?) -> Bool { link == .loopback || link == .usbAccessory }
 
-    /// Standard rate control beat low latency at 60 Hz too once it ran at full speed (17 against 31 ms), and a
+    /// At full speed, standard rate control has a slightly lower median latency than low latency at 60 Hz too
+    /// (15 against 17 ms on a motorola edge 70 max, with a longer tail: p99 48 against 30 ms), and a
     /// Lenovo TB375FC went from 75 to 95 fps with 5 frames in flight instead of 3.
     public static var usbDefault: StreamProfile {
         var p = StreamProfile()
