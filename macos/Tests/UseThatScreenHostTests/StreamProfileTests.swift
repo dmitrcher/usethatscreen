@@ -1,3 +1,5 @@
+import CoreMedia
+import CoreVideo
 import UseThatScreenProtocol
 import XCTest
 @testable import UseThatScreenHost
@@ -37,6 +39,27 @@ final class StreamProfileTests: XCTestCase {
         XCTAssertEqual(wifi.maxFps, 60)
         XCTAssertEqual(wifi.framesInFlight, 8)
         XCTAssertEqual(StreamProfile(defaults: d, prefix: "usb"), StreamProfile())
+    }
+
+    /// The doubled timeline must stay inside the encoder: the client needs real timestamps, once each and in order.
+    func testDoubleRateKeepsRealTimestamps() throws {
+        var profile = StreamProfile()
+        profile.rateControl = .standardCapped
+        profile.doubleRate = true
+        let done = expectation(description: "frames")
+        done.expectedFulfillmentCount = 10
+        let lock = NSLock()
+        var got: [Int64] = []
+        let enc = try VideoEncoder(codec: .hevc, width: 640, height: 480, fps: 60, bitrateKbps: 4000, link: .network, profile: profile,
+                                   onOutput: { out in lock.withLock { got.append(out.pts.value) }; done.fulfill() },
+                                   onDrop: { done.fulfill() })
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 640, 480, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                            [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer)
+        let sent = (0..<10).map { Int64(5_000_000 + $0 * 16_667) }
+        for t in sent { enc.encode(try XCTUnwrap(buffer), pts: CMTime(value: t, timescale: 1_000_000), forceKeyframe: false) }
+        wait(for: [done], timeout: 10)
+        XCTAssertEqual(got, sent)
     }
 
     func testMeterCountsFramesAndLatency() throws {

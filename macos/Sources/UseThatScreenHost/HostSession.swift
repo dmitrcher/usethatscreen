@@ -473,7 +473,7 @@ public final class HostSession {
                             logicalH: UInt16(logical.height), hostCaps: caps.rawValue)
         connection?.send(config)
         let sourceName = viewOnly ? "window" : "display \(displayID)"
-        Log.info("CONFIG stream=\(sid) \(w)x\(h)@\(fps) \(codec == .hevc ? "HEVC" : "H.264") \(kbps) kbps flags=0x\(String(granted.rawValue, radix: 16)) logical=\(Int(logical.width))x\(Int(logical.height)) source=\(sourceName) hw=\(enc.isHardware) link=\(link.map { "\($0)" } ?? "-") lowLatency=\(enc.usesLowLatency) profile=\(profile.rateControl.rawValue) inFlight=\(profile.framesInFlight)")
+        Log.info("CONFIG stream=\(sid) \(w)x\(h)@\(fps) \(codec == .hevc ? "HEVC" : "H.264") \(kbps) kbps flags=0x\(String(granted.rawValue, radix: 16)) logical=\(Int(logical.width))x\(Int(logical.height)) source=\(sourceName) hw=\(enc.isHardware) link=\(link.map { "\($0)" } ?? "-") lowLatency=\(enc.usesLowLatency) profile=\(profile.rateControl.rawValue) inFlight=\(profile.framesInFlight) doubleRate=\(profile.doubleRate)")
         meter.reset(at: CACurrentMediaTime())
         if audio {
             connection?.send(AudioConfig(sampleRate: UInt32(ScreenCapturer.audioSampleRate),
