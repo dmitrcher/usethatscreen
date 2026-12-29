@@ -556,7 +556,14 @@ public final class HostSession {
     private func setUpVirtualDisplay(info: DeviceInfo, width: Int, height: Int, fps: Int, hidpi: Bool) -> (VirtualDisplay, Bool)? {
         // A display identity macOS once marked inactive stays inactive; retry under another serial.
         for identity in 0..<3 {
+            let existing = virtualDisplay
             guard let vd = ensureVirtualDisplay(info: info, width: width, height: height, identity: identity) else { return nil }
+            // ScreenCaptureKit keeps delivering at most the rate a display started with, even after its mode changes.
+            // Start at the highest rate so a later switch from 60 to 120 Hz takes effect.
+            let peak = min(info.maxRefresh >= 1 ? Int(info.maxRefresh.rounded()) : 60, 120)
+            if vd !== existing, peak > fps {
+                _ = vd.apply(pixelWidth: width, pixelHeight: height, hidpi: hidpi, refreshHz: Double(peak))
+            }
             if vd.apply(pixelWidth: width, pixelHeight: height, hidpi: hidpi, refreshHz: Double(fps)) { return (vd, hidpi) }
             if hidpi {
                 Log.info("HiDPI \(width / 2)x\(height / 2) not offered by macOS; using 1x")
