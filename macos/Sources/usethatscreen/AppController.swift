@@ -46,6 +46,40 @@ final class AppController: NSObject, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "tabletGestures") }
     }
 
+    private func profile(_ prefix: String) -> StreamProfile {
+        StreamProfile(defaults: .standard, prefix: prefix, fallback: prefix == "wifi" ? .wifiDefault : .usbDefault)
+    }
+
+    private func applyProfiles() {
+        let usb = profile("usb"), wifi = profile("wifi")
+        for a in sessions.values { a.session.setProfiles(usb: usb, network: wifi) }
+    }
+
+    /// Encoding mode and refresh rate for one kind of connection. A running stream follows at once.
+    private func profileMenu(_ title: String, prefix: String) -> NSMenuItem {
+        let current = profile(prefix)
+        let sub = NSMenu()
+        func choice(_ name: String, _ on: Bool, _ key: String, _ value: Any) {
+            let item = action(name) { [weak self] in
+                UserDefaults.standard.set(value, forKey: "\(prefix).\(key)")
+                self?.applyProfiles()
+            }
+            item.state = on ? .on : .off
+            sub.addItem(item)
+        }
+        sub.addItem(header("Low-Latency Encoding"))
+        let modes: [(String, StreamProfile.RateControl)] = [
+            ("Automatic", .automatic), ("On", .lowLatency), ("Off", .standard), ("Off, Limit Bursts", .standardCapped)]
+        for (name, mode) in modes { choice(name, current.rateControl == mode, "rateControl", mode.rawValue) }
+        sub.addItem(header("Refresh Rate"))
+        for fps in [0, 120, 90, 60] {
+            choice(fps == 0 ? "As the Tablet Asks" : "Up to \(fps) Hz", current.maxFps == fps, "maxFps", fps)
+        }
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.submenu = sub
+        return item
+    }
+
     func start() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         refreshIcon()
@@ -145,6 +179,8 @@ final class AppController: NSObject, NSMenuDelegate {
         guard sessions[key] == nil else { return }
         var options = SessionOptions(window: sharedWindow)
         options.tabletGestures = tabletGestures
+        options.usbProfile = profile("usb")
+        options.networkProfile = profile("wifi")
         let s = HostSession(endpoint: endpoint, store: store, options: options)
         sessions[key] = Active(session: s, title: title, state: .connecting, cleanup: cleanup)
         s.onStateChange = { [weak self] state in self?.update(key: key, session: s, state: state) }
@@ -274,6 +310,9 @@ final class AppController: NSObject, NSMenuDelegate {
         let gestures = action("Tablet Gestures for New Connections") { [weak self] in self?.tabletGestures.toggle() }
         gestures.state = tabletGestures ? .on : .off
         menu.addItem(gestures)
+        menu.addItem(.separator())
+        menu.addItem(profileMenu("USB Profile", prefix: "usb"))
+        menu.addItem(profileMenu("Wi-Fi Profile", prefix: "wifi"))
 
         if !CGPreflightScreenCaptureAccess() || !AXIsProcessTrusted() {
             menu.addItem(.separator())
