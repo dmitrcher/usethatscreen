@@ -89,6 +89,11 @@ final class AppController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// The original app takes the same tablet; only one of the two may connect to it.
+    private var originalIsRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.usethatscreen.host").isEmpty
+    }
+
     func start() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         refreshIcon()
@@ -144,7 +149,7 @@ final class AppController: NSObject, NSMenuDelegate {
     // MARK: - Connecting
 
     private func autoConnect() {
-        guard connectionSuspensions.isEmpty, autoConnectUSB, sharedWindow == nil, !choosingWindow else { return }
+        guard connectionSuspensions.isEmpty, autoConnectUSB, sharedWindow == nil, !choosingWindow, !originalIsRunning else { return }
         for d in usbDevices where sessions["usb:\(d.serial)"] == nil {
             if let t = usbRetryAfter[d.serial], t > Date() { continue }
             connectUSB(d, automatic: true)
@@ -258,6 +263,11 @@ final class AppController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if originalIsRunning {
+            menu.addItem(disabled("Quit Use That Screen first: both apps use the same tablet"))
+            menu.addItem(.separator())
+        }
+
         if !sessions.isEmpty {
             menu.addItem(header("Connected"))
             for (key, a) in sessions.sorted(by: { $0.key < $1.key }) {
@@ -367,7 +377,7 @@ final class AppController: NSObject, NSMenuDelegate {
         menu.addItem(action("Setup & Troubleshooting…") {
             NSWorkspace.shared.open(URL(string: "https://usethatscreen.com/#setup")!)
         })
-        menu.addItem(action("Quit Use That Screen") { [weak self] in self?.quit() })
+        menu.addItem(action("Quit UTS Native Touch") { [weak self] in self?.quit() })
     }
 
     private func describe(_ s: SessionState) -> String {

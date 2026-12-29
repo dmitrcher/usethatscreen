@@ -5,7 +5,7 @@ import os
 public enum Log {
     public static var echoToStderr = false
     public static var verbose = false
-    private static let logger = Logger(subsystem: "com.usethatscreen.host", category: "host")
+    private static let logger = Logger(subsystem: "com.usethatscreen.host.nativetouch", category: "host")
 
     public static func info(_ message: @autoclosure () -> String) {
         let m = message()

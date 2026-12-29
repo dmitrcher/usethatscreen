@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 swift build -c release --arch arm64
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/usethatscreen"
-APP='build/Use That Screen.app'
+APP='build/UTS Native Touch.app'
 VERSION="${USETHATSCREEN_VERSION:-0.2.13}"
 
 rm -rf "$APP"
@@ -20,9 +20,9 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>com.usethatscreen.host</string>
-    <key>CFBundleName</key><string>Use That Screen</string>
-    <key>CFBundleDisplayName</key><string>Use That Screen</string>
+    <key>CFBundleIdentifier</key><string>com.usethatscreen.host.nativetouch</string>
+    <key>CFBundleName</key><string>UTS Native Touch</string>
+    <key>CFBundleDisplayName</key><string>UTS Native Touch</string>
     <key>CFBundleExecutable</key><string>usethatscreen</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
