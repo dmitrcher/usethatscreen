@@ -12,8 +12,18 @@ final class AppController: NSObject, NSMenuDelegate {
     private struct Active {
         let session: HostSession
         var title: String
+        let path: String
         var state: SessionState
         var cleanup: (() -> Void)?
+        /// The client's device_id, known before the handshake for devices seen earlier.
+        var deviceID: String?
+        var hardwareSerial: String?
+        /// Has shown the desktop, not just a shared window.
+        var wasStreaming = false
+        /// Connects the same device another way once this session has ended.
+        var next: (() -> Void)?
+        /// Ended by the app itself, so not a wish to stay disconnected.
+        var stoppedByApp = false
     }
 
     private let store = PairingStore()
@@ -40,6 +50,27 @@ final class AppController: NSObject, NSMenuDelegate {
         get { UserDefaults.standard.object(forKey: "autoConnectUSB") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "autoConnectUSB") }
     }
+
+    private var autoConnectWiFi: Bool {
+        get { UserDefaults.standard.bool(forKey: "autoConnectWiFi") }
+        set { UserDefaults.standard.set(newValue, forKey: "autoConnectWiFi") }
+    }
+
+    private var followCable: Bool {
+        get { UserDefaults.standard.object(forKey: "followCable") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "followCable") }
+    }
+
+    private var links = LinkPolicy()
+    /// Cables already asked for their addresses since they were plugged in.
+    private var identified = Set<String>()
+    /// Which client (device_id) runs on which device (hardware serial), learned from USB sessions.
+    private var deviceIDs: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: "deviceIDs") as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "deviceIDs") }
+    }
+
+    private func deviceID(of d: UsbDevice) -> String? { d.hardwareSerial.flatMap { deviceIDs[$0] } }
 
     private var tabletGestures: Bool {
         get { UserDefaults.standard.bool(forKey: "tabletGestures") }
@@ -108,19 +139,39 @@ final class AppController: NSObject, NSMenuDelegate {
             })
         }
 
-        browser.onChange = { [weak self] devices in self?.networkDevices = devices }
+        browser.onChange = { [weak self] devices in
+            guard let self else { return }
+            // A client that went away and came back may be connected to again.
+            let before = Set(self.networkDevices.compactMap(\.deviceID))
+            for id in Set(devices.compactMap(\.deviceID)).subtracting(before) { self.links.resume(id) }
+            self.networkDevices = devices
+            self.autoConnect()
+        }
         browser.start()
         if let adb {
             let monitor = UsbMonitor(adb: adb)
             monitor.onChange = { [weak self] devices in
-                self?.usbDevices = devices
-                self?.autoConnect()
+                guard let self else { return }
+                let plugged = devices.filter { d in !d.isWireless && !self.usbDevices.contains { !$0.isWireless && $0.serial == d.serial } }
+                self.usbDevices = devices
+                for d in plugged {
+                    self.identified.remove(d.serial)
+                    if let id = self.deviceID(of: d) { self.links.resume(id) }
+                }
+                // A device plugged in while it streams through wireless debugging moves to the cable.
+                for (key, a) in self.sessions where a.path == Self.wirelessPath && !devices.contains(where: { "usb:\($0.serial)" == key }) {
+                    Log.info("leaving wireless debugging: the device is attached by cable or gone")
+                    self.sessions[key]?.stoppedByApp = true
+                    if let id = a.deviceID { self.links.dropped(id, wasStreaming: a.wasStreaming, now: CACurrentMediaTime()) }
+                    a.session.stop()
+                }
+                self.autoConnect()
             }
             monitor.start()
             usbMonitor = monitor
-            // Retry attached devices whose client was not listening yet.
-            Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.autoConnect() }
         }
+        // Retry devices whose client was not listening yet.
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.autoConnect() }
         // Quit cleanly (BYE to every client) on SIGINT / SIGTERM, e.g. logout or `killall`.
         for sig in [SIGINT, SIGTERM] {
             signal(sig, SIG_IGN)
@@ -135,11 +186,71 @@ final class AppController: NSObject, NSMenuDelegate {
     // MARK: - Connecting
 
     private func autoConnect() {
-        guard connectionSuspensions.isEmpty, autoConnectUSB, sharedWindow == nil, !choosingWindow else { return }
-        for d in usbDevices where sessions["usb:\(d.serial)"] == nil {
-            if let t = usbRetryAfter[d.serial], t > Date() { continue }
-            connectUSB(d, automatic: true)
+        guard connectionSuspensions.isEmpty, sharedWindow == nil, !choosingWindow else { return }
+        if autoConnectUSB {
+            if followCable { usbDevices.filter { !$0.isWireless }.forEach(moveToCable) }
+            for d in usbDevices where sessions["usb:\(d.serial)"] == nil {
+                if let t = usbRetryAfter[d.serial], t > Date() { continue }
+                // One client takes one session: leave alone a device already connected another way.
+                if let id = deviceID(of: d), links.isPaused(id) || sessions.values.contains(where: { $0.deviceID == id }) { continue }
+                connectUSB(d, automatic: true)
+            }
         }
+        connectWiFi()
+    }
+
+    private func connectWiFi() {
+        guard followCable || autoConnectWiFi else { return }
+        let paired = networkDevices.filter { $0.deviceID.flatMap { Data(hex: $0) }.flatMap { store.secret(for: $0) } != nil }
+        // Without automatic USB nothing else would connect an attached device.
+        let attached = autoConnectUSB ? Set(usbDevices.compactMap(deviceID(of:))) : []
+        let ids = links.wifiTargets(visible: paired.compactMap(\.deviceID), active: Set(sessions.values.compactMap(\.deviceID)),
+                                    attached: attached, followCable: followCable, always: autoConnectWiFi, now: CACurrentMediaTime())
+        for d in paired where d.deviceID.map(ids.contains) == true {
+            Log.info("picking up a paired device over Wi-Fi")
+            begin(key: "net:\(d.name)", title: d.name, endpoint: d.endpoint, deviceID: d.deviceID)
+        }
+    }
+
+    /// The cable comes first: a device attached by one leaves its Wi-Fi stream.
+    private func moveToCable(_ d: UsbDevice) {
+        guard let id = deviceID(of: d) else { return identify(d) }
+        for (key, a) in sessions where !key.hasPrefix("usb:") && a.deviceID == id && a.wasStreaming && a.next == nil {
+            Log.info("moving from Wi-Fi to the cable")
+            sessions[key]?.next = { [weak self] in self?.connectUSB(d) }
+            a.session.stop()
+        }
+    }
+
+    /// Finds out whether a device never connected by cable is one streaming over Wi-Fi, by its address.
+    private func identify(_ d: UsbDevice) {
+        guard let adb, let serial = d.hardwareSerial,
+              sessions.contains(where: { !$0.key.hasPrefix("usb:") && $0.value.wasStreaming }),
+              identified.insert(d.serial).inserted else { return }
+        DispatchQueue.global().async {
+            let addresses = adb.addresses(serial: d.serial)
+            DispatchQueue.main.async {
+                let match = self.sessions.first { !$0.key.hasPrefix("usb:") && $0.value.session.remoteAddress.map(addresses.contains) == true }
+                guard let id = match?.value.deviceID else { return }
+                self.deviceIDs[serial] = id
+                self.autoConnect()
+            }
+        }
+    }
+
+    /// Connects a device picked in the menu, first ending the session it already has: a client takes one at a time.
+    private func choose(_ id: String?, _ connect: @escaping () -> Void) {
+        guard let id else { return connect() }
+        links.resume(id)
+        guard let key = sessions.first(where: { $0.value.deviceID == id })?.key else { return connect() }
+        sessions[key]?.next = connect
+        sessions[key]?.session.stop()
+    }
+
+    private func disconnect(_ key: String) {
+        guard let a = sessions[key] else { return }
+        if let id = a.deviceID { links.endedOnPurpose(id) }
+        a.session.stop()
     }
 
     private func connectUSB(_ device: UsbDevice, automatic: Bool = false) {
@@ -170,19 +281,27 @@ final class AppController: NSObject, NSMenuDelegate {
                     return
                 }
                 let ep = NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!)
-                self.begin(key: key, title: device.model ?? device.serial, endpoint: ep, cleanup: removeForward)
+                self.begin(key: key, title: device.model ?? device.serial, endpoint: ep,
+                           path: device.isWireless ? Self.wirelessPath : "cable", deviceID: self.deviceID(of: device),
+                           hardwareSerial: device.hardwareSerial, cleanup: removeForward)
             }
         }
     }
 
-    private func begin(key: String, title: String, endpoint: NWEndpoint, cleanup: (() -> Void)? = nil) {
+    private static let wirelessPath = "Wi-Fi debugging"
+
+    private func begin(key: String, title: String, endpoint: NWEndpoint, path: String = "Wi-Fi", deviceID: String? = nil,
+                       hardwareSerial: String? = nil, cleanup: (() -> Void)? = nil) {
         guard sessions[key] == nil else { return }
         var options = SessionOptions(window: sharedWindow)
         options.tabletGestures = tabletGestures
         options.usbProfile = profile("usb")
         options.networkProfile = profile("wifi")
+        options.wirelessADB = path == Self.wirelessPath
+        Log.info("connecting by \(path)")
         let s = HostSession(endpoint: endpoint, store: store, options: options)
-        sessions[key] = Active(session: s, title: title, state: .connecting, cleanup: cleanup)
+        sessions[key] = Active(session: s, title: title, path: path, state: .connecting, cleanup: cleanup,
+                               deviceID: deviceID, hardwareSerial: hardwareSerial)
         s.onStateChange = { [weak self] state in self?.update(key: key, session: s, state: state) }
         s.onConfirmCode = { [weak self] code, reply in self?.confirm(key: key, code: code, reply: reply) }
         s.start()
@@ -191,7 +310,15 @@ final class AppController: NSObject, NSMenuDelegate {
     private func update(key: String, session: HostSession, state: SessionState) {
         guard var a = sessions[key], a.session === session else { return }
         if let name = session.deviceName { a.title = name }
+        if let id = session.deviceID { a.deviceID = id }
         a.state = state
+        if case .streaming(let info) = state, !info.viewOnly {
+            a.wasStreaming = true
+            if let id = a.deviceID {
+                links.streaming(id)
+                if let serial = a.hardwareSerial, deviceIDs[serial] != id { deviceIDs[serial] = id }
+            }
+        }
         sessions[key] = a
         if case .closed(let error) = state {
             if let p = pairingAlert, p.key == key {
@@ -203,6 +330,16 @@ final class AppController: NSObject, NSMenuDelegate {
             if key.hasPrefix("usb:") {
                 // Wait before reconnecting an attached device that refused or dropped the session.
                 usbRetryAfter[String(key.dropFirst(4))] = Date().addingTimeInterval(error == nil ? 15 : 5)
+            }
+            if let next = a.next {
+                // The client needs a moment to be free again.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { next() }
+            } else if let id = a.deviceID, !a.stoppedByApp {
+                if error != nil {
+                    links.dropped(id, wasStreaming: a.wasStreaming, now: CACurrentMediaTime())
+                } else if !key.hasPrefix("usb:") {
+                    links.endedOnPurpose(id)  // ended on the tablet
+                }
             }
         }
         refreshIcon()
@@ -253,9 +390,9 @@ final class AppController: NSObject, NSMenuDelegate {
         if !sessions.isEmpty {
             menu.addItem(header("Connected"))
             for (key, a) in sessions.sorted(by: { $0.key < $1.key }) {
-                let item = NSMenuItem(title: "\(a.title) — \(describe(a.state))", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(title: "\(a.title) — \(describe(a.state)), \(a.path)", action: nil, keyEquivalent: "")
                 let sub = NSMenu()
-                sub.addItem(action("Disconnect") { [weak self] in self?.sessions[key]?.session.stop() })
+                sub.addItem(action("Disconnect") { [weak self] in self?.disconnect(key) })
                 item.submenu = sub
                 menu.addItem(item)
             }
@@ -267,11 +404,15 @@ final class AppController: NSObject, NSMenuDelegate {
         for d in networkDevices {
             let key = "net:\(d.name)"
             let paired = d.deviceID.flatMap { Data(hex: $0) }.flatMap { store.secret(for: $0) } != nil
-            let item = action(d.name + (paired ? "" : " (not paired)")) { [weak self] in
-                self?.begin(key: key, title: d.name, endpoint: d.endpoint)
+            // The cable would take it back at once.
+            let onCable = autoConnectUSB && followCable && usbDevices.contains { !$0.isWireless && deviceID(of: $0) == d.deviceID }
+            let item = action(d.name + (onCable ? " (uses the cable)" : paired ? "" : " (not paired)")) { [weak self] in
+                self?.choose(d.deviceID) {
+                    self?.begin(key: key, title: d.name, endpoint: d.endpoint, deviceID: d.deviceID)
+                }
             }
             item.state = sessions[key] != nil ? .on : .off
-            item.isEnabled = sessions[key] == nil
+            item.isEnabled = sessions[key] == nil && !onCable
             menu.addItem(item)
         }
 
@@ -283,9 +424,9 @@ final class AppController: NSObject, NSMenuDelegate {
         }
         for d in usbDevices {
             let key = "usb:\(d.serial)"
-            let item = action(d.model ?? d.serial) { [weak self] in
+            let item = action((d.model ?? d.serial) + (d.isWireless ? " (Wi-Fi debugging)" : "")) { [weak self] in
                 self?.usbRetryAfter[d.serial] = nil
-                self?.connectUSB(d)
+                self?.choose(self?.deviceID(of: d)) { self?.connectUSB(d) }
             }
             item.state = sessions[key] != nil ? .on : .off
             item.isEnabled = sessions[key] == nil
@@ -307,6 +448,20 @@ final class AppController: NSObject, NSMenuDelegate {
         auto.state = autoConnectUSB ? .on : .off
         auto.isEnabled = sharedWindow == nil
         menu.addItem(auto)
+        let wifi = action("Connect Paired Wi-Fi Devices Automatically") { [weak self] in
+            self?.autoConnectWiFi.toggle()
+            self?.autoConnect()
+        }
+        wifi.state = autoConnectWiFi ? .on : .off
+        wifi.isEnabled = sharedWindow == nil
+        menu.addItem(wifi)
+        let follow = action("Switch Between Cable and Wi-Fi Automatically") { [weak self] in
+            self?.followCable.toggle()
+            self?.autoConnect()
+        }
+        follow.state = followCable ? .on : .off
+        follow.isEnabled = sharedWindow == nil
+        menu.addItem(follow)
         let gestures = action("Tablet Gestures for New Connections") { [weak self] in self?.tabletGestures.toggle() }
         gestures.state = tabletGestures ? .on : .off
         menu.addItem(gestures)
