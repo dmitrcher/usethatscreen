@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.usethatscreen.client"
+        applicationId = "com.usethatscreen.client.nativetouch"
         minSdk = 25
         targetSdk = 36
         versionCode = 23
@@ -17,7 +17,7 @@ android {
     }
 
     // Release signing comes from Gradle properties (for example ~/.gradle/gradle.properties) so no
-    // key material lives in the repository. Without them the release APK is left unsigned.
+    // key material lives in the repository. Without them the release APK gets the local debug key.
     val releaseStore = providers.gradleProperty("usethatscreen.storeFile").orNull
     signingConfigs {
         if (releaseStore != null) {
@@ -33,6 +33,7 @@ android {
     buildTypes {
         release {
             if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
+            else signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

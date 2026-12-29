@@ -16,7 +16,7 @@
     <string name="menu_reset_zoom">Fit display to screen</string>
     <string name="zoom_controls_on">Pinch to zoom or drag to pan</string>
     <string name="zoom_controls_off">Touch controls the computer</string>
-    <string name="app_name">Use That Screen</string>
+    <string name="app_name">UTS Native Touch</string>
 
     <string name="status_waiting">Waiting for a computer</string>
     <string name="status_waiting_detail">Start Use That Screen on your Mac or Windows PC. It finds this device on the same Wi-Fi, or over USB.</string>
