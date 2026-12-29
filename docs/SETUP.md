@@ -21,9 +21,14 @@ three seconds, the app retries using the declared limits for that codec for the 
 On Android 11 and later, the app requests the negotiated stream rate on the video surface.
 Android chooses the actual panel mode. A decoder reporting 120 fps does not guarantee a 120 Hz display.
 
-For USB HEVC streams above 497,664,000 pixels per second (3840 × 2160 × 60), the Mac uses
-standard rate control with an average bitrate target and no one-second burst cap. This can
-improve throughput at the cost of more variable image quality. Wi-Fi keeps the burst cap.
+On Mac, **USB Profile** and **Wi-Fi Profile** let you limit refresh rate and choose
+encoding settings separately. Changes apply to active streams. Both default to standard
+rate control, with a burst cap on Wi-Fi. **Automatic** selects the encoder mode based on
+the connection, codec and pixel rate.
+
+Android's **Keep Wi-Fi awake while connected** setting is on by default. It can reduce
+latency at the cost of battery life. It also applies to ADB forwarding because the link
+may use wireless debugging. A connected USB cable can make that link appear as USB.
 
 ## Mac: macOS 14 or later
 
@@ -77,6 +82,12 @@ It mirrors an existing monitor unless you install the optional
 5. Keep Use That Screen open on Android. The Mac menu bar app connects authorized USB devices
    automatically by default. On Windows, select the device under **USB** in Use That Screen or run
    the USB command above.
+
+On Mac, **Switch Between Cable and Wi-Fi Automatically** is on by default. A paired
+device can reconnect over Wi-Fi for up to a minute after a dropped stream. With automatic
+USB enabled, plugging the cable back in gives it priority. **Connect Paired Wi-Fi Devices
+Automatically** is off by default. After a manual disconnect, select the device or plug
+the cable back in to resume.
 
 Windows automatic USB connection skips devices using ADB over the network. For a Fire TV Stick
 on the network, use the Wi-Fi connection below.
