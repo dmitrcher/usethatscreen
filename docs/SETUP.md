@@ -6,6 +6,15 @@ on an Android 7.1+ phone or tablet, and download the host for your computer from
 Install a matching release on both devices. Open the Android app and leave it on screen while
 connecting.
 
+## High refresh rates
+
+On Android 11 and later, the app requests the negotiated stream rate on the video surface.
+Android chooses the actual panel mode. A decoder reporting 120 fps does not guarantee a 120 Hz display.
+
+For USB HEVC streams above 497,664,000 pixels per second (3840 × 2160 × 60), the Mac uses
+standard rate control with an average bitrate target and no one-second burst cap. This can
+improve throughput at the cost of more variable image quality. Wi-Fi keeps the burst cap.
+
 ## Mac: macOS 14 or later
 
 1. Unzip the download and move **Use That Screen.app** into Applications.

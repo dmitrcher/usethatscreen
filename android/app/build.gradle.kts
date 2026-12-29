@@ -11,8 +11,8 @@ android {
         applicationId = "com.usethatscreen.client"
         minSdk = 25
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.2.11"
+        versionCode = 22
+        versionName = "0.2.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
