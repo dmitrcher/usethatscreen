@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
@@ -42,6 +43,10 @@ class ConnectionService : Service(), SessionHub.Listener {
     @Volatile private var stopping = false
     private val lock = Any()
     private var outgoing: Socket? = null
+    private lateinit var wifiAwake: WifiAwake
+    private val settingsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Settings.K_WIFI_AWAKE) updateWifiAwake(SessionHub.status)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -53,6 +58,8 @@ class ConnectionService : Service(), SessionHub.Listener {
         val identity = Identity(this)
         nsd.start(identity.deviceName, identity.deviceIdHex)
         startListening()
+        wifiAwake = WifiAwake(this)
+        Settings(this).prefs.registerOnSharedPreferenceChangeListener(settingsChanged)
         SessionHub.addListener(this)
         checkAttachedAccessory()
     }
@@ -198,7 +205,13 @@ class ConnectionService : Service(), SessionHub.Listener {
 
     private var lastPhase: Phase? = null
 
+    /** A forwarded adb port may also run over Wi-Fi, so only a USB accessory link never needs this. */
+    private fun updateWifiAwake(status: Status) = wifiAwake.hold(
+        status.phase == Phase.CONNECTED && status.link != Proto.LINK_USB_ACCESSORY && Settings(this).wifiAwake,
+    )
+
     override fun onStatus(status: Status) {
+        updateWifiAwake(status)
         notificationManager().notify(NOTIF_ID, buildNotification(status))
         if (status.phase == Phase.CONNECTED && lastPhase != Phase.CONNECTED && Settings(this).autoStart) {
             // Allowed while one of our activities is visible; otherwise the notification opens the display.
@@ -285,6 +298,8 @@ class ConnectionService : Service(), SessionHub.Listener {
         stopping = true
         synchronized(lock) { try { outgoing?.close() } catch (_: Exception) {} }
         SessionHub.removeListener(this)
+        Settings(this).prefs.unregisterOnSharedPreferenceChangeListener(settingsChanged)
+        wifiAwake.hold(false)
         nsd.stop()
         try { server?.close() } catch (_: Exception) {}
         server = null
