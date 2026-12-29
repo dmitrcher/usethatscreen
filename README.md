@@ -33,6 +33,20 @@ Use That Screen is a free, MIT-licensed alternative:
 
 [**Website & setup guide →**](https://usethatscreen.com/)
 
+## About this fork
+
+The `native-touch` branch adds to the macOS app, installed next to the original as **UTS Native Touch**:
+
+- **Native multi-touch** on macOS 27.3 and later. Apps get real touches instead of simulated mouse events. It uses
+  this Mac's Screen Sharing: turn it on, with "Anyone may request permission to control screen", and allow the
+  request that appears when a stream starts. This makes Screen Sharing reachable from your network.
+- **Separate USB and Wi-Fi profiles**: low-latency encoding, refresh rate and frames in flight, from the menu.
+- **The cable first**: a device also reachable through wireless debugging streams over USB when attached.
+- **[Measurements](tools/streambench/README.md)** behind the defaults.
+
+It needs macOS 26 on Apple silicon; build it with `macos/scripts/bundle.sh`. The Android app is unchanged.
+Touch uses packages from [Marionette](macos/Vendor/README.md) (Apache-2.0).
+
 ## Features
 
 | | |
