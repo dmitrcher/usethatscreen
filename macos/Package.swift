@@ -1,12 +1,16 @@
-// swift-tools-version:6.0
+// swift-tools-version:6.2
 import PackageDescription
 
 let package = Package(
     name: "UseThatScreen",
-    platforms: [.macOS(.v14), .iOS(.v17)],
+    platforms: [.macOS(.v26), .iOS(.v17)],
     products: [
         .library(name: "UseThatScreenProtocol", targets: ["UseThatScreenProtocol"]),
         .executable(name: "usethatscreen", targets: ["usethatscreen"]),
+    ],
+    dependencies: [
+        .package(path: "Vendor/AppleScreenSharing"),
+        .package(path: "Vendor/RemoteDesktopCore"),
     ],
     targets: [
         .target(name: "UseThatScreenProtocol"),
@@ -14,7 +18,9 @@ let package = Package(
         .target(name: "CVirtualDisplay"),
         .target(
             name: "UseThatScreenHost",
-            dependencies: ["UseThatScreenProtocol", "CVirtualDisplay"],
+            dependencies: ["UseThatScreenProtocol", "CVirtualDisplay",
+                           .product(name: "AppleScreenSharing", package: "AppleScreenSharing"),
+                           .product(name: "RemoteDesktopCore", package: "RemoteDesktopCore")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
