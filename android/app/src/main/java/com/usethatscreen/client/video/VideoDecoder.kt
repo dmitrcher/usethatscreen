@@ -54,6 +54,13 @@ class VideoDecoder(private val surface: Surface, private val listener: Listener)
     override fun onConfig(config: StreamConfig) {
         handler.post {
             if (!released) {
+                if (Build.VERSION.SDK_INT >= 30 && surface.isValid) {
+                    try {
+                        surface.setFrameRate(config.refreshHz.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+                    } catch (e: RuntimeException) {
+                        Elog.w("display rate request failed: ${e.message}")
+                    }
+                }
                 val primary = DeviceCaps.decoders()[config.codec]
                 val software = DeviceCaps.softwareDecoder(config.codec, config.width, config.height)
                 attempts = DecoderAttempts(primary?.name, software?.name)
