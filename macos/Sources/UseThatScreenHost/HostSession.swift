@@ -14,6 +14,8 @@ public struct SessionOptions {
     public var clipboard = true
     public var window: SCWindow?
     public var tabletGestures = false
+    public var usbProfile = StreamProfile()
+    public var networkProfile = StreamProfile()
 
     public init(autoConfirmSAS: Bool = false, clipboard: Bool = true, window: SCWindow? = nil) {
         self.autoConfirmSAS = autoConfirmSAS
@@ -58,7 +60,9 @@ public final class HostSession {
     public private(set) var deviceName: String?
 
     private let store: PairingStore
-    private let options: SessionOptions
+    private var options: SessionOptions
+    private var lastRequest: ConfigReq?
+    private var meter = StreamMeter()
     private let queue = DispatchQueue(label: "usethatscreen.session", qos: .userInteractive)
 
     private enum Phase { case idle, handshake, awaitingDeviceInfo, awaitingConfigReq, streaming, closed }
@@ -119,6 +123,20 @@ public final class HostSession {
     /// Ends the session with `BYE`.
     public func stop(reason: ByeReason = .user) {
         queue.async { self.close(error: nil, bye: reason) }
+    }
+
+    private var link: Link? { result.flatMap { Link(rawValue: $0.link) } }
+    private var profile: StreamProfile { StreamProfile.isUSB(link) ? options.usbProfile : options.networkProfile }
+
+    /// Applies new settings; a running stream restarts with them, on the same display.
+    public func setProfiles(usb: StreamProfile, network: StreamProfile) {
+        queue.async {
+            let old = self.profile
+            self.options.usbProfile = usb
+            self.options.networkProfile = network
+            guard self.profile != old, self.phase == .streaming, let req = self.lastRequest else { return }
+            self.configure(req)
+        }
     }
 
     // MARK: - Connection & handshake
@@ -340,6 +358,8 @@ public final class HostSession {
     }
 
     private func configure(_ req: ConfigReq) {
+        lastRequest = req
+        let profile = self.profile
         let info = deviceInfo ?? DeviceInfo(screenW: 1920, screenH: 1080, xdpi: 160, ydpi: 160, maxRefresh: 60, codecs: 1,
                                             maxDecodeW: 0, maxDecodeH: 0, maxTouches: 1, penCaps: 0, audio: 0,
                                             model: "", osVersion: "")
@@ -365,6 +385,7 @@ public final class HostSession {
         var fps = Int(req.refreshHz == 0 ? 60 : req.refreshHz)
         if info.maxRefresh >= 1 { fps = min(fps, Int(info.maxRefresh.rounded())) }
         fps = min(max(fps, 1), 120)
+        if profile.maxFps > 0 { fps = min(fps, profile.maxFps) }
 
         // Codec: honour the request when the client can decode it and we can encode it.
         let canDecode = { (c: Codec) in info.codecs & (1 << (c.rawValue - 1)) != 0 }
@@ -452,7 +473,8 @@ public final class HostSession {
                             logicalH: UInt16(logical.height), hostCaps: caps.rawValue)
         connection?.send(config)
         let sourceName = viewOnly ? "window" : "display \(displayID)"
-        Log.info("CONFIG stream=\(sid) \(w)x\(h)@\(fps) \(codec == .hevc ? "HEVC" : "H.264") \(kbps) kbps flags=0x\(String(granted.rawValue, radix: 16)) logical=\(Int(logical.width))x\(Int(logical.height)) source=\(sourceName) hw=\(enc.isHardware)")
+        Log.info("CONFIG stream=\(sid) \(w)x\(h)@\(fps) \(codec == .hevc ? "HEVC" : "H.264") \(kbps) kbps flags=0x\(String(granted.rawValue, radix: 16)) logical=\(Int(logical.width))x\(Int(logical.height)) source=\(sourceName) hw=\(enc.isHardware) link=\(link.map { "\($0)" } ?? "-") lowLatency=\(enc.usesLowLatency) profile=\(profile.rateControl.rawValue) doubleRate=\(profile.doubleRate)")
+        meter.reset(at: CACurrentMediaTime())
         if audio {
             connection?.send(AudioConfig(sampleRate: UInt32(ScreenCapturer.audioSampleRate),
                                          channels: UInt8(ScreenCapturer.audioChannels), codec: 0))
@@ -636,7 +658,7 @@ public final class HostSession {
 
     private func makeEncoder(codec: Codec, width: Int, height: Int, fps: Int, kbps: Int, streamID sid: UInt32) throws -> VideoEncoder {
         try VideoEncoder(codec: codec, width: width, height: height, fps: fps, bitrateKbps: kbps,
-                         link: result.flatMap { Link(rawValue: $0.link) },
+                         link: link, profile: profile,
                          onOutput: { [weak self] out in self?.queue.async { self?.onEncoded(out, streamID: sid) } },
                          onDrop: { [weak self] in self?.queue.async { self?.onEncodeDropped(streamID: sid) } })
     }
@@ -658,6 +680,8 @@ public final class HostSession {
         guard sid == streamID, phase == .streaming else { return }
         latest = pb
         latestPending = true
+        meter.capture()
+        if let line = meter.report(every: 2, at: CACurrentMediaTime()) { Log.debug(line) }
         lastCaptureTime = CACurrentMediaTime()
         idleRepeatsLeft = Self.idleRepeats
         scheduleIdleRepeat(after: Self.idleDelay, streamID: sid)
@@ -707,6 +731,7 @@ public final class HostSession {
         }
         let ptsUs = UInt64(max(out.pts.seconds, 0) * 1_000_000)
         conn.send(VideoFrame(streamID: sid, frameID: nextFrameID, ptsUs: ptsUs, keyframe: out.keyframe, accessUnit: out.accessUnit))
+        meter.frameSent(nextFrameID, submitted: out.pts.seconds, bytes: out.accessUnit.count, at: CACurrentMediaTime())
         if nextFrameID == 0 || out.keyframe { Log.debug("keyframe \(nextFrameID) \(out.accessUnit.count) bytes") }
         nextFrameID &+= 1
         framesSent += 1
@@ -723,6 +748,7 @@ public final class HostSession {
     private func onAck(_ ack: FrameAck) {
         guard ack.streamID == streamID, ack.frameID < nextFrameID else { return }
         ackedFrames = max(ackedFrames, ack.frameID &+ 1)
+        meter.acked(upTo: ack.frameID, at: CACurrentMediaTime())
         submitIfPossible()
     }
 

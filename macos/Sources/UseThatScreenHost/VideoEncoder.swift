@@ -26,7 +26,10 @@ public final class VideoEncoder {
     public let width: Int
     public let height: Int
     public private(set) var isHardware = false
+    public private(set) var usesLowLatency = false
     private var session: VTCompressionSession?
+    /// How much faster than real time the session's own timeline runs.
+    private let timelineRate: Int32
     private let onOutput: (Output) -> Void
     private let onDrop: () -> Void
 
@@ -39,6 +42,7 @@ public final class VideoEncoder {
     ///   - onOutput: called on a VideoToolbox thread, in submission order.
     ///   - onDrop: called when a submitted frame produced no output.
     public init(codec: Codec, width: Int, height: Int, fps: Int, bitrateKbps: Int, link: Link? = nil,
+                profile: StreamProfile = StreamProfile(),
                 onOutput: @escaping (Output) -> Void, onDrop: @escaping () -> Void) throws {
         self.codec = codec
         self.width = width
@@ -55,8 +59,14 @@ public final class VideoEncoder {
         ]
         var status: OSStatus = -1
         var hardwareRequired = false
-        let standard = Self.useStandardRateControl(codec: codec, width: width, height: height, fps: fps, link: link)
-        for spec in attempts.dropFirst(standard ? 1 : 0) {
+        let mode = profile.encoderMode(codec: codec, width: width, height: height, fps: fps, link: link)
+        #if arch(arm64)
+        let rate = profile.doubleRate && !mode.lowLatency ? 2 : 1
+        #else
+        let rate = 1
+        #endif
+        timelineRate = Int32(rate)
+        for spec in attempts.dropFirst(mode.lowLatency ? 0 : 1) {
             var s: VTCompressionSession?
             status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height),
                                                 codecType: codecType, encoderSpecification: spec as CFDictionary,
@@ -65,11 +75,14 @@ public final class VideoEncoder {
             if status == noErr, let s {
                 session = s
                 hardwareRequired = spec[kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder] != nil
+                usesLowLatency = spec[kVTVideoEncoderSpecification_EnableLowLatencyRateControl] != nil
                 Log.debug("encoder spec \(spec.keys.map { $0 as String }) ok")
                 break
             }
         }
         guard let session else { throw EncoderError.create(status) }
+        // Frames get timestamps `rate` times closer together; rates per second grow to match, so the real bitrate stays.
+        let sessionFps = fps * rate, sessionBps = bitrateKbps * 1000 * rate
 
         func set(_ key: CFString, _ value: Any) {
             let st = VTSessionSetProperty(session, key: key, value: value as CFTypeRef)
@@ -80,12 +93,12 @@ public final class VideoEncoder {
         set(kVTCompressionPropertyKey_ProfileLevel,
             codec == .hevc ? kVTProfileLevel_HEVC_Main_AutoLevel : kVTProfileLevel_H264_High_AutoLevel)
         if codec == .h264 { set(kVTCompressionPropertyKey_H264EntropyMode, kVTH264EntropyMode_CABAC) }
-        set(kVTCompressionPropertyKey_ExpectedFrameRate, fps)
+        set(kVTCompressionPropertyKey_ExpectedFrameRate, sessionFps)
         // Keyframes come on demand (new stream, KEYFRAME_REQ); a periodic one bounds recovery time.
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, fps * 30)
-        set(kVTCompressionPropertyKey_AverageBitRate, bitrateKbps * 1000)
-        if !standard {
-            let bytesPerSecond = bitrateKbps * 1000 / 8
+        set(kVTCompressionPropertyKey_AverageBitRate, sessionBps)
+        if mode.capped {
+            let bytesPerSecond = sessionBps / 8
             set(kVTCompressionPropertyKey_DataRateLimits, [bytesPerSecond * 3 / 2, 1] as CFArray)
         }
         set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue!)
@@ -117,7 +130,8 @@ public final class VideoEncoder {
         let codec = self.codec
         let onOutput = self.onOutput
         let onDrop = self.onDrop
-        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: pts,
+        let sessionPTS = CMTime(value: pts.value, timescale: pts.timescale * timelineRate)
+        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: sessionPTS,
                                                      duration: .invalid, frameProperties: props, infoFlagsOut: nil) {
             status, _, sample in
             guard status == noErr, let sample, let au = Self.annexB(sample, codec: codec) else {
@@ -125,7 +139,7 @@ public final class VideoEncoder {
                 onDrop()
                 return
             }
-            onOutput(Output(accessUnit: au.data, keyframe: au.keyframe, pts: CMSampleBufferGetPresentationTimeStamp(sample)))
+            onOutput(Output(accessUnit: au.data, keyframe: au.keyframe, pts: pts))
         }
         if status != noErr {
             Log.error("VTCompressionSessionEncodeFrame: \(status)")
