@@ -16,6 +16,10 @@ REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 grep -q "versionName = \"$VERSION\"" android/app/build.gradle.kts \
     || { echo "android/app/build.gradle.kts versionName is not $VERSION" >&2; exit 1; }
 
+awk '/^name = / { app = ($2 == "=" && $3 == "\"usethatscreen-win\"") }
+     app && /^version = / { print $3; exit }' windows/Cargo.lock | grep -Fxq "\"$VERSION\"" \
+    || { echo "windows/Cargo.lock usethatscreen-win version is not $VERSION" >&2; exit 1; }
+(cd windows && cargo metadata --locked --format-version 1 > /dev/null)
 (cd android && ./gradlew -q assembleRelease)
 USETHATSCREEN_VERSION="$VERSION" macos/scripts/bundle.sh
 

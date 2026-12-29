@@ -3,6 +3,7 @@ name: Release
 # The signed APK and the macOS app are attached by scripts/release.sh; this job adds the
 # Windows host, which needs the MSVC toolchain of a Windows runner.
 on:
+  workflow_dispatch:
   release:
     types: [published]
 
@@ -18,12 +19,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Build
         working-directory: windows
-        run: cargo build --release
+        run: cargo build --release --locked
       - name: Package
         shell: pwsh
         run: |
-          $tag = "${{ github.event.release.tag_name }}"
-          $ver = $tag.TrimStart('v')
+          $ver = (cargo metadata --manifest-path windows/Cargo.toml --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          $tag = "v$ver"
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch") {
+            git fetch origin "refs/tags/${tag}:refs/tags/${tag}"
+            if ($LASTEXITCODE -ne 0) { throw "Missing release tag $tag" }
+            git diff --exit-code $tag HEAD -- windows LICENSE ':!windows/Cargo.lock'
+            if ($LASTEXITCODE -ne 0) { throw "Windows source differs from $tag" }
+          } elseif ($tag -ne $env:GITHUB_REF_NAME) { throw "Windows version does not match release" }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
           $name = "UseThatScreen-$tag-windows-x64"
           New-Item -ItemType Directory $name | Out-Null
           Copy-Item windows/target/release/usethatscreen-win.exe, windows/target/release/usethatscreen-gui.exe $name/
@@ -47,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = "${{ github.event.release.tag_name }}"
+          $tag = $env:RELEASE_TAG
           $name = "UseThatScreen-$tag-windows-x64"
           $setup = "UseThatScreen-$tag-windows-x64-setup"
           gh release upload "$tag" `
