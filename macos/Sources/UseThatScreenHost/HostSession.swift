@@ -553,9 +553,41 @@ public final class HostSession {
         notify(.streaming(si))
     }
 
+    /// One session at a time: displays created together could get the same unit number.
+    private static let displaySetup = NSLock()
+
     /// Creates (or reuses) the virtual display at the stream size. Returns it with the HiDPI setting
     /// that macOS accepted, or nil when no virtual display could be brought up.
     private func setUpVirtualDisplay(info: DeviceInfo, width: Int, height: Int, fps: Int, hidpi: Bool) -> (VirtualDisplay, Bool)? {
+        Self.displaySetup.lock()
+        defer { Self.displaySetup.unlock() }
+        // A display that shares its unit number is captured as the other one. Hold that number with a
+        // spacer while the display is created again, so it gets the next one.
+        var spacers: [VirtualDisplay] = []
+        defer { spacers.removeAll() }
+        while true {
+            let id: CGDirectDisplayID
+            do {
+                guard let up = bringUpVirtualDisplay(info: info, width: width, height: height, fps: fps, hidpi: hidpi) else { return nil }
+                id = up.0.displayID
+                guard VirtualDisplay.sharesUnit(id) else { return up }
+                guard spacers.count < 4 else {
+                    Log.error("virtual display \(id) still shares unit \(CGDisplayUnitNumber(id)); it may show another display")
+                    return up
+                }
+            }
+            Log.info("virtual display \(id) shares unit \(CGDisplayUnitNumber(id)) with another; creating it again")
+            virtualDisplay = nil
+            VirtualDisplay.waitUntilOffline(id)
+            guard let spacer = VirtualDisplay(name: "Use That Screen", serial: 0x5BAC_E000 + UInt32(spacers.count),
+                                              sizeMillimeters: CGSize(width: 204, height: 153), maxPixels: 1600) else { return nil }
+            // macOS offers this mode; waiting for one it does not takes 3 s, and the client gives up after 5.
+            _ = spacer.apply(pixelWidth: 1600, pixelHeight: 1200, hidpi: true, refreshHz: 60)
+            spacers.append(spacer)
+        }
+    }
+
+    private func bringUpVirtualDisplay(info: DeviceInfo, width: Int, height: Int, fps: Int, hidpi: Bool) -> (VirtualDisplay, Bool)? {
         // A display identity macOS once marked inactive stays inactive; retry under another serial.
         for identity in 0..<3 {
             let existing = virtualDisplay
