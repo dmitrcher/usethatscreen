@@ -32,6 +32,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>LSUIElement</key><true/>
     <key>NSHumanReadableCopyright</key><string>MIT License</string>
     <key>NSLocalNetworkUsageDescription</key><string>Use That Screen finds and connects to devices on your local network.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>Use That Screen plays an app's sound on the device that shows its window.</string>
     <key>NSBonjourServices</key><array><string>_usethatscreen._tcp</string></array>
 </dict>
 </plist>

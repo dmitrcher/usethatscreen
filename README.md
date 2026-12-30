@@ -117,6 +117,10 @@ The cursor is hidden in the stream while fingers are down, not globally on the M
 This translates finger gestures rather than delivering native touch events; pen and
 trackpad modes are unchanged. Turn the option off and reconnect to restore finger dragging.
 
+To hear a video on the screen that shows it, turn on **Play Each App's Sound Where Its Window Is**
+in the Mac menu (macOS asks to allow audio recording once). An app's sound then plays only on the
+device with its largest window; everything else stays on the Mac. Without it, devices play all sound.
+
 The full wire format, handshake and key schedule are in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
 The build-from-source [iPad client](ipad/README.md) supports Wi-Fi display streaming, direct

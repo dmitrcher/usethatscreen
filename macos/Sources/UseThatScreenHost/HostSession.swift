@@ -493,6 +493,7 @@ public final class HostSession {
         if !viewOnly && requested.contains(.clientCursor) { granted.insert(.clientCursor) }
 
         teardownPipeline()
+        let mirrors = mirror
         streamID &+= 1
         nextFrameID = 0
         ackedFrames = 0
@@ -551,7 +552,8 @@ public final class HostSession {
                             showsCursor: !viewOnly && !granted.contains(.clientCursor), captureAudio: audio),
             onVideo: { [weak self] pb, _ in self?.queue.async { self?.onCaptured(pb, streamID: sid) } },
             onAudio: { [weak self] sample in
-                guard let pcm = AudioConverter.s16le(sample) else { return }
+                // A mirrored Mac has no windows of its own to follow, so it keeps playing everything.
+                guard mirrors || !AppSound.shared.isOn, let pcm = AudioConverter.s16le(sample) else { return }
                 let pts = UInt64(max(CMSampleBufferGetPresentationTimeStamp(sample).seconds, 0) * 1_000_000)
                 self?.queue.async {
                     guard self?.streamID == sid else { return }
@@ -565,6 +567,17 @@ public final class HostSession {
                 }
             })
         capturer = cap
+        if audio && !mirrors {
+            AppSound.shared.register(displayID, owner: self) { [weak self] event in
+                self?.queue.async {
+                    guard let self, self.streamID == sid else { return }
+                    switch event {
+                    case .format(let config): self.connection?.send(config)
+                    case .samples(let data): self.connection?.send(data)
+                    }
+                }
+            }
+        }
         cap.start { [weak self] error in
             guard let error else { return }
             self?.queue.async {
@@ -720,6 +733,7 @@ public final class HostSession {
     }
 
     private func teardownPipeline() {
+        AppSound.shared.unregister(owner: self)
         capturer?.stop()
         capturer = nil
         encoder?.invalidate()

@@ -66,6 +66,11 @@ final class AppController: NSObject, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "returnsWindows") }
     }
 
+    private var soundFollowsWindows: Bool {
+        get { UserDefaults.standard.bool(forKey: "soundFollowsWindows") }
+        set { UserDefaults.standard.set(newValue, forKey: "soundFollowsWindows") }
+    }
+
     private var links = LinkPolicy()
     private var retries = RetryDelay()
     /// Cables already asked for their addresses since they were plugged in.
@@ -170,6 +175,7 @@ final class AppController: NSObject, NSMenuDelegate {
     }
 
     func start() {
+        AppSound.shared.setOn(soundFollowsWindows)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         refreshIcon()
         let menu = NSMenu()
@@ -558,6 +564,16 @@ final class AppController: NSObject, NSMenuDelegate {
         }
         windows.state = returnsWindows ? .on : .off
         menu.addItem(windows)
+        let sound = action("Play Each App's Sound Where Its Window Is") { [weak self] in
+            guard let self else { return }
+            self.soundFollowsWindows.toggle()
+            AppSound.shared.setOn(self.soundFollowsWindows)
+        }
+        sound.state = soundFollowsWindows ? .on : .off
+        menu.addItem(sound)
+        if soundFollowsWindows, AppSound.isDenied {
+            menu.addItem(disabled("Allow system audio recording in System Settings > Privacy & Security"))
+        }
         let gestures = action("Tablet Gestures for New Connections") { [weak self] in self?.tabletGestures.toggle() }
         gestures.state = tabletGestures ? .on : .off
         menu.addItem(gestures)
