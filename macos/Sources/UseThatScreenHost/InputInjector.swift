@@ -52,13 +52,7 @@ public final class InputInjector {
     private var penTool: UInt8 = 0
     private static let penDeviceID: Int64 = 0x45_4B
 
-    public init() {
-        PointerWatch.shared.start()
-        PointerWatch.shared.onMove(self) { [weak self] in
-            guard let self else { return }
-            self.queue.async { self.setPointerHidden(false) }
-        }
-    }
+    public init() {}
 
     deinit { PointerWatch.shared.onMove(self, nil) }
 
@@ -74,6 +68,13 @@ public final class InputInjector {
             self.endTabletGestures()
             self.target = t
             self.pointerHidden = false
+            // Only while there is a display: every move of the Mac's pointer calls this.
+            guard t != nil else { return PointerWatch.shared.onMove(self, nil) }
+            PointerWatch.shared.start()
+            PointerWatch.shared.onMove(self) { [weak self] in
+                guard let self else { return }
+                self.queue.async { self.setPointerHidden(false) }
+            }
         }
     }
 

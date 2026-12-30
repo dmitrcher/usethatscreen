@@ -204,8 +204,8 @@ public final class HostSession {
         connection = conn
         handshake = HostHandshake(hostID: store.hostID, hostName: Self.hostName, hostOS: Self.hostOS,
                                   secretForDevice: { [store] in store.secret(for: $0) })
-        conn.onReady = { [weak self] in
-            guard let self else { return }
+        conn.onReady = { [weak self, weak conn] in
+            guard let self, let conn else { return }
             Log.info("connected to \(conn.remoteDescription)")
             self.notify(.handshaking)
             self.armStepTimer()

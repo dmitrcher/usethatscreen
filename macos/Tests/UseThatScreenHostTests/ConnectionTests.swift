@@ -37,4 +37,20 @@ final class ConnectionTests: XCTestCase {
             listener.cancel()
         }
     }
+
+    func testAFailedSessionIsFreed() {
+        let closed = expectation(description: "session closed")
+        weak var freed: HostSession?
+        autoreleasepool {
+            // Nothing listens on port 1.
+            let session = HostSession(endpoint: .hostPort(host: "127.0.0.1", port: 1), store: PairingStore())
+            freed = session
+            session.onStateChange = { if case .closed = $0 { closed.fulfill() } }
+            session.start()
+            wait(for: [closed], timeout: 5)
+        }
+        let deadline = Date().addingTimeInterval(2)
+        while freed != nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        XCTAssertNil(freed)
+    }
 }
