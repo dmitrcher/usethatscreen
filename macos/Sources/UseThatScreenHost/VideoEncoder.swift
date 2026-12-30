@@ -30,6 +30,7 @@ public final class VideoEncoder {
     private var session: VTCompressionSession?
     /// How much faster than real time the session's own timeline runs.
     private let timelineRate: Int32
+    private var timeline: EncoderTimeline
     private let onOutput: (Output) -> Void
     private let onDrop: () -> Void
 
@@ -66,6 +67,7 @@ public final class VideoEncoder {
         let rate = 1
         #endif
         timelineRate = Int32(rate)
+        timeline = EncoderTimeline(fps: fps)
         for spec in attempts.dropFirst(mode.lowLatency ? 0 : 1) {
             var s: VTCompressionSession?
             status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height),
@@ -130,7 +132,8 @@ public final class VideoEncoder {
         let codec = self.codec
         let onOutput = self.onOutput
         let onDrop = self.onDrop
-        let sessionPTS = CMTime(value: pts.value, timescale: pts.timescale * timelineRate)
+        let clock = timeline.advance(to: pts)
+        let sessionPTS = CMTime(value: clock.value, timescale: clock.timescale * timelineRate)
         let status = VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: sessionPTS,
                                                      duration: .invalid, frameProperties: props, infoFlagsOut: nil) {
             status, _, sample in
@@ -205,5 +208,27 @@ public final class VideoEncoder {
             offset += nalLength
         }
         return (out, keyframe)
+    }
+}
+
+/// The clock the encoder sees. The encoder saves the data it did not spend while the screen stood still and then spends
+/// it all at once: after a pause, scrolling at 80 Mbit/s came out at 200 to 400, more than a tablet takes in at full
+/// speed. So a pause counts as two frames at most.
+struct EncoderTimeline {
+    private let longestStep: CMTime
+    private var last: CMTime?
+    private var now = CMTime.zero
+
+    init(fps: Int) { longestStep = CMTime(value: 2, timescale: CMTimeScale(max(fps, 1))) }
+
+    /// `pts` must grow from call to call.
+    mutating func advance(to pts: CMTime) -> CMTime {
+        if let last {
+            now = now + CMTimeConvertScale(min(pts - last, longestStep), timescale: pts.timescale, method: .roundTowardPositiveInfinity)
+        } else {
+            now = pts
+        }
+        last = pts
+        return now
     }
 }
