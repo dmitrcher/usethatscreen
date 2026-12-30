@@ -318,7 +318,11 @@ final class AppController: NSObject, NSMenuDelegate {
         let s = HostSession(endpoint: endpoint, store: store, options: options)
         sessions[key] = Active(session: s, title: title, path: path, state: .connecting, cleanup: cleanup,
                                deviceID: deviceID, hardwareSerial: hardwareSerial)
-        s.onStateChange = { [weak self] state in self?.update(key: key, session: s, state: state) }
+        // `sessions` keeps the session; its own callback must not, or it is never freed.
+        s.onStateChange = { [weak self, weak s] state in
+            guard let s else { return }
+            self?.update(key: key, session: s, state: state)
+        }
         s.onConfirmCode = { [weak self] code, reply in self?.confirm(key: key, code: code, reply: reply) }
         s.start()
     }
