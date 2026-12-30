@@ -32,7 +32,9 @@ may use wireless debugging. A connected USB cable can make that link appear as U
 
 ## Mac: macOS 14 or later
 
-1. Unzip the download and move **Use That Screen.app** into Applications.
+1. Quit Use That Screen. Unzip the download and move **Use That Screen.app** into
+   Applications, replacing the installed copy. Keep one copy of the standard app so
+   **Quit & Reopen** after granting Screen Recording launches the intended version.
 2. Open it. The app is not notarized yet. If macOS blocks it, open **System Settings → Privacy &
    Security → Open Anyway** after the first launch attempt. Only bypass this for a download you trust.
 3. Look for the green Use That Screen icon in the **menu bar**; there is no main window or Dock icon.
