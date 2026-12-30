@@ -597,6 +597,9 @@ actor ARDEngine {
             // it; from then on the Mac pushes what changes.
             armUpdates(requestingWholePicture: true)
             resolvePhysicalSelection(current: newLayout.currentScreen)
+            // Local change: an input-only session needs the layout, not a picture. A Mac asked for one
+            // before its capture runs sends none, and nothing asks again without automatic updates.
+            if !core.timing.receivesPictures { core.ready.resolve(.success(())) }
         case .highPerformance:
             await connection.setPixelFormat(.bgrx)
             // The picture never travels this way; the arming paces cursor shapes and layouts.
