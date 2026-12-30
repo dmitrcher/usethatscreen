@@ -9,12 +9,23 @@ final class NativeTouchMenu {
     private var release: Timer?
     private var isStreaming = false
 
-    private(set) var enabled: Bool {
-        get { NativeTouch.isSupported && UserDefaults.standard.bool(forKey: "nativeTouch") }
-        set { UserDefaults.standard.set(newValue, forKey: "nativeTouch") }
-    }
+    private(set) var enabled = false
 
     func toggle() {
+        guard NativeTouch.isSupported else { return }
+        if !enabled {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Enable native touch for this launch?"
+            alert.informativeText = """
+            This app connects only to this Mac. Screen Sharing can also accept requests from other computers on your network. Use a trusted network and approve only the request you initiated.
+
+            Screen Sharing stays on after you quit. Turn it off in System Settings → General → Sharing when finished.
+            """
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Enable Native Touch")
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
         enabled.toggle()
         update(isStreaming: isStreaming)
     }
@@ -34,7 +45,8 @@ final class NativeTouchMenu {
         } else if touch.state != .off, release == nil {
             release = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
                 self?.release = nil
-                self?.touch.disconnect()
+                guard let self, self.touch.state == .ready || self.touch.state == .connecting else { return }
+                self.touch.disconnect()
             }
         }
     }

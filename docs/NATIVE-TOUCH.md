@@ -9,7 +9,7 @@ It needs macOS 27.3 or later on Apple silicon, and Xcode 26 to build.
 
 macOS 27.3 keeps a virtual touch screen for every display and lets a Screen Sharing viewer send touches
 to it. The app connects to this Mac's own Screen Sharing at `127.0.0.1:5900` and sends the tablet's
-fingers there. It asks for no screen updates; video still goes through the normal path. There is no
+fingers there. It disables continuous screen updates after the initial picture; video still goes through the normal path. There is no
 driver, no HID entitlement and no password.
 
 The protocol comes from [Marionette](https://github.com/TuringSoftware/Marionette) (Apache-2.0). This is
@@ -37,11 +37,14 @@ Tests: `NATIVE_TOUCH=1 swift test --scratch-path .build-native-touch`, after run
 
 ## Turn it on
 
+Use only on a trusted network. Screen Sharing accepts connections from other computers
+and stays on after you quit. Read the network risks and shutdown steps below first.
+
 1. In **System Settings → General → Sharing**, turn on **Screen Sharing**. Open its **ⓘ** and turn on
    **Anyone may request permission to control screen**.
 2. Quit the normal app, because a tablet takes one connection at a time. Open **Use That Screen Native
    Touch** and allow Screen Recording and Accessibility.
-3. Turn on **Native Touch (Experimental)** in the menu. It is off by default.
+3. Turn on **Native Touch (Experimental)** in the menu. Confirm the network warning. The option starts off at each launch.
 4. Start a stream. macOS asks whether to let **Use That Screen Touch** control the screen. Allow it.
 
 The permission lasts while the app stays connected, through rotations and short reconnects. The app

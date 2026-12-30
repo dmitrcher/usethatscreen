@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import os
 import RemoteDesktopCore
 
 /// The only place this program can connect to: Screen Sharing on this very Mac.
@@ -30,11 +31,19 @@ final class LoopbackStream: ByteStream, @unchecked Sendable {
         let c = NWConnection(host: .ipv4(.loopback), port: 5900, using: parameters)
         let queue = DispatchQueue(label: "loopback")
         try await withCheckedThrowingContinuation { (k: CheckedContinuation<Void, any Error>) in
-            var waiting: CheckedContinuation<Void, any Error>? = k   // used only on `queue`
-            func finish(_ error: TransportError?) {
-                guard let w = waiting else { return }
-                waiting = nil
-                if let error { c.cancel(); w.resume(throwing: error) } else { w.resume() }
+            let waiting = OSAllocatedUnfairLock(initialState: Optional(k))
+            @Sendable func finish(_ error: TransportError?) {
+                let continuation = waiting.withLock { value in
+                    defer { value = nil }
+                    return value
+                }
+                guard let continuation else { return }
+                if let error {
+                    c.cancel()
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
             }
             c.stateUpdateHandler = { state in
                 switch state {

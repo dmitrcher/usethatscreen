@@ -492,6 +492,7 @@ final class AppController: NSObject, NSMenuDelegate {
         #if NATIVE_TOUCH
         menu.addItem(.separator())
         let native = action("Native Touch (Experimental)") { [weak self] in self?.nativeTouch.toggle() }
+        native.isEnabled = NativeTouch.isSupported
         native.state = nativeTouch.enabled ? .on : .off
         menu.addItem(native)
         if nativeTouch.enabled || !NativeTouch.isSupported { menu.addItem(disabled(nativeTouch.status)) }
