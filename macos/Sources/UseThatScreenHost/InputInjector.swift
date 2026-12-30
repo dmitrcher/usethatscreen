@@ -12,7 +12,9 @@ public final class InputInjector {
         public var displayID: CGDirectDisplayID
         public var streamWidth: Int
         public var streamHeight: Int
+        var tabletGestures = false
         var setTouchCursorHidden: ((Bool) -> Void)?
+        var touchScreen: TouchScreen?
     }
 
     private let queue = DispatchQueue(label: "usethatscreen.input", qos: .userInteractive)
@@ -20,6 +22,8 @@ public final class InputInjector {
     private var target: Target?
     private var tabletGestures = TabletGestures()
     private var touchCursorHidden = false
+    private var router = TouchRouter()
+    private var nativeContacts: [TouchContact] = []
 
     // Mouse / button state
     private var location = CGPoint.zero
@@ -50,8 +54,14 @@ public final class InputInjector {
 
     public func setTarget(_ t: Target?) {
         queue.async {
+            self.cancelNativeTouch()
             self.endTabletGestures()
+            self.target?.touchScreen?.onPointerMove(self, nil)
             self.target = t
+            t?.touchScreen?.onPointerMove(self) { [weak self] in
+                guard let self else { return }
+                self.queue.async { self.showPointer() }
+            }
         }
     }
 
@@ -69,6 +79,7 @@ public final class InputInjector {
             self.penDown = false
             self.pendingTimer?.cancel()
             self.touchMode = .idle
+            self.cancelNativeTouch()
         }
     }
 
@@ -181,6 +192,7 @@ public final class InputInjector {
     // MARK: - MOUSE
 
     private func onMouse(_ m: Mouse) {
+        showPointer()
         guard m.button <= 4, let button = CGMouseButton(rawValue: UInt32(m.button)) else { return }
         let p = point(nx: m.x, ny: m.y)
         switch m.action {
@@ -217,11 +229,42 @@ public final class InputInjector {
         }
     }
 
+    /// With a native touch screen the pointer stays hidden after a touch, until something moves it.
+    private func showPointer() {
+        if target?.touchScreen != nil { setTouchCursorHidden(false) }
+    }
+
+    /// Takes any finger still down off the native touch screen.
+    private func cancelNativeTouch() {
+        router.reset()
+        guard let t = target, let screen = t.touchScreen else { return }
+        if !nativeContacts.isEmpty {
+            screen.send(nativeContacts.map { var c = $0; c.action = 3; return c }, to: t.displayID)
+        }
+        nativeContacts = []
+        screen.forgetFingers(on: t.displayID)
+    }
+
+    /// Whether the touch screen took these fingers, so they must not become mouse events too.
+    private func sendNative(_ t: Touch, active: [TouchContact]) -> Bool {
+        guard let target, let screen = target.touchScreen else { return false }
+        let route = router.route(anyDown: !active.isEmpty, canStart: { screen.canStart(on: target.displayID) },
+                                 isAlive: { screen.isAlive(on: target.displayID) })
+        guard route != .simulated else { return false }
+        if route == .native { screen.send(t.contacts, to: target.displayID) }
+        nativeContacts = route == .native ? active : []
+        if active.isEmpty { screen.forgetFingers(on: target.displayID) }
+        return true
+    }
+
     private func onTouch(_ t: Touch) {
         let active = t.contacts.filter { $0.action == 0 || $0.action == 1 }
+        let keepHidden = target.map { $0.touchScreen?.isAlive(on: $0.displayID) == true } ?? false
+        if keepHidden { setTouchCursorHidden(true) }
+        if sendNative(t, active: active) { return }
         let cancelled = t.contacts.contains { $0.action == 3 }
-        if target?.setTouchCursorHidden != nil {
-            setTouchCursorHidden(!cancelled && !active.isEmpty)
+        if target?.tabletGestures == true {
+            if !keepHidden { setTouchCursorHidden(!cancelled && !active.isEmpty) }
             for action in tabletGestures.update(active.map { point(nx: $0.x, ny: $0.y) }, cancelled: cancelled) {
                 perform(action)
             }
@@ -372,6 +415,7 @@ public final class InputInjector {
     // MARK: - PEN
 
     private func onPen(_ pen: Pen) {
+        showPointer()
         for s in pen.samples { onPenSample(s) }
     }
 

@@ -1,5 +1,8 @@
 import AppKit
 import ApplicationServices
+#if NATIVE_TOUCH
+import NativeTouchSupport
+#endif
 import UseThatScreenHost
 import UseThatScreenProtocol
 import Foundation
@@ -110,6 +113,10 @@ final class AppController: NSObject, NSMenuDelegate {
         item.submenu = sub
         return item
     }
+
+    #if NATIVE_TOUCH
+    private let nativeTouch = NativeTouchMenu()
+    #endif
 
     func start() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -301,6 +308,9 @@ final class AppController: NSObject, NSMenuDelegate {
         guard sessions[key] == nil else { return }
         var options = SessionOptions(window: sharedWindow)
         options.tabletGestures = tabletGestures
+        #if NATIVE_TOUCH
+        options.touchScreen = nativeTouch.touch
+        #endif
         options.usbProfile = profile("usb")
         options.networkProfile = profile("wifi")
         options.wirelessADB = path == Self.wirelessPath
@@ -349,6 +359,11 @@ final class AppController: NSObject, NSMenuDelegate {
             }
         }
         refreshIcon()
+        #if NATIVE_TOUCH
+        nativeTouch.update(isStreaming: sessions.values.contains {
+            if case .streaming(let i) = $0.state { return !i.viewOnly } else { return false }
+        })
+        #endif
     }
 
     private func confirm(key: String, code: String, reply: @escaping (Bool) -> Void) {
@@ -474,6 +489,16 @@ final class AppController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(profileMenu("USB Profile", prefix: "usb"))
         menu.addItem(profileMenu("Wi-Fi Profile", prefix: "wifi"))
+        #if NATIVE_TOUCH
+        menu.addItem(.separator())
+        let native = action("Native Touch (Experimental)") { [weak self] in self?.nativeTouch.toggle() }
+        native.state = nativeTouch.enabled ? .on : .off
+        menu.addItem(native)
+        if nativeTouch.enabled || !NativeTouch.isSupported { menu.addItem(disabled(nativeTouch.status)) }
+        if nativeTouch.canAskAgain {
+            menu.addItem(action("Ask Again for Native Touch") { [weak self] in self?.nativeTouch.touch.connect() })
+        }
+        #endif
 
         if !CGPreflightScreenCaptureAccess() || !AXIsProcessTrusted() {
             menu.addItem(.separator())
@@ -589,6 +614,9 @@ final class AppController: NSObject, NSMenuDelegate {
     private func quit() {
         let active = sessions.values.map(\.session)
         active.forEach { $0.stop(reason: .shutdown) }
+        #if NATIVE_TOUCH
+        nativeTouch.touch.disconnect()
+        #endif
         DispatchQueue.main.asyncAfter(deadline: .now() + (active.isEmpty ? 0 : 0.5)) { NSApp.terminate(nil) }
     }
 
