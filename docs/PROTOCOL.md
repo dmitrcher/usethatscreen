@@ -190,9 +190,11 @@ the connection; `PONG` and all other traffic count as liveness.
 - The first frame of every `stream_id` is a keyframe. `frame_id` starts at 0 for
   every stream. `pts_us` is host wall-clock time in microseconds since the Unix
   epoch (the same clock for audio).
-- Flow control: the host keeps at most **3** frames unacknowledged and skips
-  capturing/encoding new frames while at the limit (it never drops already
-  encoded frames, so the decoder stays consistent).
+- Flow control: the host allows **3** outstanding frames. The Mac host allows
+  **5** for network streams negotiated at **120 Hz**, including wireless ADB.
+  The limit includes pending encodes and sent frames awaiting acknowledgement.
+  At the limit the Mac keeps the latest capture for the next encode. Encoded
+  frames are never dropped, so the decoder stays consistent.
 - The client acknowledges each frame after `releaseOutputBuffer` (or when it
   drops it). `frame_id` increments by one per frame within a stream.
 - Some decoders hold several frames before their first output, which would

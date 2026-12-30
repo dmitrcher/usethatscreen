@@ -99,7 +99,11 @@ public final class HostSession {
     private var noticesSent = Set<UInt16>()
 
     // Flow control (PROTOCOL.md 5.2)
-    private static let maxUnacked = 3
+    private var maxUnacked = 3
+
+    static func frameLimit(link: Link?, fps: Int) -> Int {
+        link == .network && fps == 120 ? 5 : 3
+    }
     private var streamID: UInt32 = 0
     private var nextFrameID: UInt32 = 0
     private var ackedFrames: UInt32 = 0  // highest acked frame_id + 1
@@ -445,6 +449,7 @@ public final class HostSession {
         if !viewOnly && requested.contains(.clientCursor) { granted.insert(.clientCursor) }
 
         teardownPipeline()
+        maxUnacked = Self.frameLimit(link: link, fps: fps)
         streamID &+= 1
         nextFrameID = 0
         ackedFrames = 0
@@ -719,10 +724,10 @@ public final class HostSession {
         }
     }
 
-    /// Encodes the newest captured frame unless 3 frames are unacknowledged; skipped captures are
+    /// Encodes the newest captured frame while below the stream’s frame limit; skipped captures are
     /// replaced by newer ones, so the client catches up to the current screen as soon as acks arrive.
     private func submitIfPossible() {
-        guard let enc = encoder, latestPending, let pb = latest, inFlight < Self.maxUnacked else { return }
+        guard let enc = encoder, latestPending, let pb = latest, inFlight < maxUnacked else { return }
         latestPending = false
         var pts = CMTime(seconds: CACurrentMediaTime(), preferredTimescale: 1_000_000)
         if pts <= lastEncodePTS { pts = lastEncodePTS + CMTime(value: 1, timescale: 1_000_000) }

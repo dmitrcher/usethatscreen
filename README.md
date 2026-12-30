@@ -38,7 +38,7 @@ Use That Screen is a free, MIT-licensed alternative:
 | | |
 |---|---|
 | 🖥️ **Display** | Extended or mirrored desktop, view-only window sharing on macOS, HiDPI (Retina) on macOS, up to 120 Hz, follows device rotation |
-| 🎞️ **Video** | Hardware H.264 and HEVC on both ends, low-latency encoder and decoder settings, at most 3 frames in flight, keyframe on request |
+| 🎞️ **Video** | Hardware H.264 and HEVC on both ends, low-latency encoder and decoder settings, up to 3 frames in flight (5 for 120 Hz network streams from Mac), keyframe on request |
 | ✍️ **Pen** | Pressure, tilt, hover, eraser and barrel button. Batched samples keep strokes smooth |
 | 👆 **Touch** | Direct multi-touch (up to 10 fingers on Windows), trackpad mode with tap, drag, two-finger scroll and momentum, pen-only mode, palm rejection |
 | ⌨️ **Keyboard** | Hardware keyboards and the on-screen keyboard, including non-Latin text. Toolbar shortcuts for undo, redo, copy, paste and Esc |

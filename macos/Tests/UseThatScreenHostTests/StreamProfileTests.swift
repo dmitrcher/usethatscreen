@@ -5,6 +5,16 @@ import XCTest
 @testable import UseThatScreenHost
 
 final class StreamProfileTests: XCTestCase {
+    func testOnlyNegotiated120HzNetworkStreamsGetFiveFrames() {
+        XCTAssertEqual(HostSession.frameLimit(link: .network, fps: 120), 5)
+        for fps in [60, 90, 119] {
+            XCTAssertEqual(HostSession.frameLimit(link: .network, fps: fps), 3)
+        }
+        for link: Link? in [.loopback, .usbAccessory, nil] {
+            XCTAssertEqual(HostSession.frameLimit(link: link, fps: 120), 3)
+        }
+    }
+
     private func mode(_ rc: StreamProfile.RateControl, _ link: Link) -> [Bool] {
         var p = StreamProfile()
         p.rateControl = rc
