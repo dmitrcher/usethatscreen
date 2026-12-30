@@ -11,6 +11,7 @@ Changes made here:
 - `AppleScreenSharing/Package.swift`: no tests and no SSH transport.
 - `AppleScreenSharing`: a `receivesPictures` option, so a session can send touches without asking the
   Mac for screen updates (`SessionTiming`, `AppleScreenSharingBackend`, `ARDSessionCore`, `ARDEngine`).
-  Such a session is ready once the Mac has sent its display layout, without waiting for a picture.
+  Such a session is ready once the Mac has sent its display layout, without waiting for a picture,
+  and keeps none.
 - `AppleScreenSharing`: fingers are kept per display, so two displays take touches at the same time
   (`ARDSessionCore`).

@@ -433,7 +433,7 @@ actor ARDEngine {
     // MARK: Standard pixels
 
     private func writePixels(to header: RectangleHeader, _ write: (Framebuffer, PixelRect) throws -> Void) throws {
-        guard mode == .standard else { return }
+        guard mode == .standard, core?.timing.receivesPictures != false else { return }
         guard let framebuffer else { throw ARDError.protocolViolation("pixels arrived before a display layout") }
         let rect = PixelRect(x: Int(header.x), y: Int(header.y), width: Int(header.width), height: Int(header.height))
         do {
@@ -448,7 +448,7 @@ actor ARDEngine {
     /// this side's tiles out of step with the Mac's for good, so the session then asks for Full
     /// quality, which depends on nothing that came before, and for the whole picture again.
     private func writeAdaptive(_ body: Data, to header: RectangleHeader) throws {
-        guard mode == .standard else { return }
+        guard mode == .standard, core?.timing.receivesPictures != false else { return }
         guard let framebuffer else { throw ARDError.protocolViolation("pixels arrived before a display layout") }
         let rect = PixelRect(x: Int(header.x), y: Int(header.y), width: Int(header.width), height: Int(header.height))
         do {
@@ -471,8 +471,9 @@ actor ARDEngine {
     /// request for an update goes just before the arming.
     private func armUpdates(requestingWholePicture: Bool) {
         guard let core, let layout else { return }
-        let width = UInt16(clamping: layout.framebufferWidth)
-        let height = UInt16(clamping: layout.framebufferHeight)
+        // Local change: an input-only session asks for a single pixel, the least a request can name.
+        let width = core.timing.receivesPictures ? UInt16(clamping: layout.framebufferWidth) : 1
+        let height = core.timing.receivesPictures ? UInt16(clamping: layout.framebufferHeight) : 1
         let suspended = core.shared.withLock { $0.isSuspended }
         if !suspended {
             connection.send(ClientMessage.framebufferUpdateRequest(incremental: !requestingWholePicture, x: 0, y: 0, width: width, height: height))
@@ -591,7 +592,10 @@ actor ARDEngine {
             guard size.width * size.height * 4 <= Framebuffer.byteBudget else {
                 throw ARDError.unsupported(String(localized: "the Mac's screens (\(size.width) × \(size.height) pixels) are too large for this device; choose one display", bundle: #bundle))
             }
-            if let framebuffer { framebuffer.resize(to: size) } else { framebuffer = Framebuffer(size: size) }
+            // Local change: an input-only session keeps no picture, which takes 4 bytes for each pixel of every screen.
+            if core.timing.receivesPictures {
+                if let framebuffer { framebuffer.resize(to: size) } else { framebuffer = Framebuffer(size: size) }
+            }
             damage = DamageRegion()
             // A layout drops the Mac's update arming. Ask for all of the framebuffer once and arm
             // it; from then on the Mac pushes what changes.
